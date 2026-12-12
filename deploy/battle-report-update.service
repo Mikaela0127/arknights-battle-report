@@ -1,0 +1,11 @@
+[Unit]
+Description=Update the battle report container to the latest release
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=15min
+# Example path: the root-owned folder holding compose.yml and update.sh on the server.
+WorkingDirectory=/opt/example/battle-report
+ExecStart=/opt/example/battle-report/update.sh

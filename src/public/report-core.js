@@ -1,0 +1,669 @@
+// Home-page report: pure functions from stored matches to the figures the page draws.
+// Design and the meaning of every measure: docs/report-design.md.
+
+const DAY = 86_400_000
+export const MIN_SAMPLE = 10
+export const RANGES = ['week', 'month', 'season', 'year', 'all']
+import { ALLIANCE_TIERS } from './alliance-tiers.js'
+
+// Kills and bosses are not axes: enemy counts per round are random, and a cleared match
+// is exactly one where the round-14 boss fell, so both would repeat luck or the win rate.
+export const AXES = ['win', 'challenge', 'tempo', 'synergy', 'build', 'activity']
+const DIFFICULTY_INDEX = { TRAINING: 0, FUNNY: 1, NORMAL: 2, HARD: 3, ABYSS: 4 }
+
+/**
+ * Fixed scales: [measure, score] anchors, piecewise linear, clamped to 0–100; changing
+ * them changes every score. Calibrated 2026-12-12 on one player's 100 matches (54 solo,
+ * 46 team; 46 终极, 53 极速): the player's median lands near the middle of each scale.
+ */
+export const ANCHORS = {
+    tempo: [[400, 0], [300, 25], [220, 55], [160, 80], [110, 100]], // seconds per round outside 极速 (~200)
+    // Synergy and Build leave out 极速: its 9-round runs end before alliances stack and
+    // squads merge, so mixing it in would measure how often one plays 极速 (calibration v3:
+    // 52 of 64 clears were 极速). Medians below are the user's 终极 matches.
+    // Sum of alliance tiers per match (`synergyPoints`); calibration v5: median 6, p25 5,
+    // p75 8, max 10 outside 极速 (47 matches); squads explained 96% of people-count tiers.
+    synergy: [[0, 0], [3, 25], [6, 55], [9, 85], [12, 100]],
+    build: [[0.1, 0], [0.2, 30], [0.29, 55], [0.38, 80], [0.48, 100]], // squad quality 0–1 outside 极速 (v5: median 0.29, p90 0.42)
+    activityPerDay: [[1, 0], [3, 35], [6, 65], [10, 90], [15, 100]] // matches per active day (median 5)
+}
+export const GRADES = [['S', 75], ['A', 60], ['B', 45], ['C', -Infinity]]
+
+// ---------- reading one match ----------
+
+const number = value => {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+}
+const count = value => {
+    const parsed = number(value)
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null
+}
+const id = value => typeof value === 'string' && value.trim() ? value.trim()
+    : Number.isSafeInteger(value) && value >= 0 ? String(value) : null
+const flag = value => {
+    if (typeof value === 'boolean') return value
+    const parsed = number(value)
+    return parsed === null || parsed < 0 ? null : parsed > 0
+}
+const timeMs = value => {
+    const time = number(value)
+    if (time === null || time <= 0) return null
+    return time < 1e12 ? time * 1000 : time
+}
+
+function readBonds(value) {
+    if (!Array.isArray(value)) return null
+    const layers = new Map()
+    for (const entry of value) {
+        const bondId = id(entry?.bondId)
+        if (bondId === null || flag(entry?.activate) !== true) continue
+        const layer = count(entry.layer) ?? 0
+        layers.set(bondId, Math.max(layers.get(bondId) ?? 0, layer))
+    }
+    return [...layers].map(([bondId, layer]) => ({ id: bondId, layer }))
+}
+
+function readBosses(value) {
+    const entries = Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : null
+    if (!entries) return null
+    const kills = { normal: 0, hidden: 0 }
+    for (const entry of entries) {
+        if (flag(entry?.isKilled) !== true) continue
+        kills[flag(entry.isHidden) ? 'hidden' : 'normal']++
+    }
+    return kills
+}
+
+function readSquad(value) {
+    if (!Array.isArray(value) || !value.length) return null
+    const operators = value.filter(item => item && typeof item === 'object' && id(item.charId)).map(item => ({
+        id: id(item.charId),
+        tier: count(item.chessInfo?.chessLevel),
+        merge: count(item.mergeLevel),
+        equips: Array.isArray(item.equips) ? item.equips.length : 0
+    }))
+    return operators.length ? operators : null
+}
+
+/** One stored match as the figures the report uses; null where the record does not say. */
+export function readMatch(match) {
+    const raw = match.raw ?? {}
+    const end = timeMs(raw.gameEndTs) ?? timeMs(match.endTs)
+    const start = timeMs(raw.gameStartTs)
+    const duration = start && end && end > start && end - start < DAY ? (end - start) / 1000 : null
+    const result = typeof raw.completeState === 'boolean' ? raw.completeState : number(raw.completeState)
+    const mode = id(raw.modeType) ?? ''
+    return {
+        uid: match.uid,
+        id: id(match.id) ?? '',
+        seasonId: match.seasonId || id(raw.activityId) || '',
+        start, end, duration,
+        mode,
+        difficulty: mode === 'LOCAL' ? 'TRAINING' : id(raw.modeDifficulty) ?? '',
+        won: result === null ? null : Boolean(result),
+        rounds: typeof raw.passRound === 'boolean' ? null : count(raw.passRound),
+        kills: count(raw.killCnt),
+        bosses: readBosses(raw.acBossInfo),
+        trophyBefore: count(raw.trophyBefore),
+        trophyAfter: count(raw.trophyAfter),
+        strategy: id(raw.bandId),
+        bonds: readBonds(raw.bondInfo),
+        squad: readSquad(raw.chessSquad)
+    }
+}
+
+// ---------- ranges ----------
+
+const startOfDay = ms => {
+    const date = new Date(ms)
+    date.setHours(0, 0, 0, 0)
+    return date.getTime()
+}
+/** Calendar days, not 24-hour steps, so daylight-saving changes stay on midnight. */
+const addDays = (ms, n) => {
+    const date = new Date(startOfDay(ms))
+    date.setDate(date.getDate() + n)
+    return date.getTime()
+}
+const daysBetween = (from, to) => Math.round((startOfDay(to) - startOfDay(from)) / DAY)
+const SEASON_IDLE_DAYS = 14
+export const dayKey = ms => {
+    const date = new Date(ms)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+/** Matches (as read by readMatch) in the range, newest last, plus the range's bounds. */
+export function selectRange(matches, range, now) {
+    const timed = matches.filter(match => match.end !== null).sort((a, b) => a.end - b.end || a.id.localeCompare(b.id))
+    const today = startOfDay(now)
+    const back = { week: 6, month: 29, year: 364 }[range]
+    if (back !== undefined) {
+        const from = addDays(today, -back)
+        return { matches: timed.filter(match => match.end >= from && match.end < addDays(today, 1)), from, to: today, seasonId: '' }
+    }
+    const seasonId = range === 'season' ? timed.findLast(match => match.seasonId)?.seasonId ?? '' : ''
+    const selected = range === 'season' ? timed.filter(match => match.seasonId === seasonId) : timed
+    const from = selected.length ? startOfDay(selected[0].end) : today
+    const lastDay = selected.length ? startOfDay(selected.at(-1).end) : today
+    // A season that has not been played for a while ends at its last match, so its
+    // activity does not decay with every day that passes after it.
+    const to = range === 'season' && daysBetween(lastDay, today) > SEASON_IDLE_DAYS ? lastDay : Math.max(today, lastDay)
+    return { matches: selected, from, to, seasonId }
+}
+
+// ---------- radar ----------
+
+/** Piecewise linear between anchors (either direction), clamped to 0–100. */
+export function scale(value, anchors) {
+    const [first, last] = [anchors[0], anchors.at(-1)]
+    const rising = last[0] > first[0]
+    const points = rising ? anchors : [...anchors].reverse()
+    if (value <= points[0][0]) return points[0][1]
+    if (value >= points.at(-1)[0]) return points.at(-1)[1]
+    for (let i = 1; i < points.length; i++) {
+        const [x0, y0] = points[i - 1]
+        const [x1, y1] = points[i]
+        if (value <= x1) return y0 + (y1 - y0) * (value - x0) / (x1 - x0)
+    }
+    return points.at(-1)[1]
+}
+
+const mean = values => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
+const median = values => {
+    if (!values.length) return null
+    const sorted = [...values].sort((a, b) => a - b)
+    const middle = Math.floor(sorted.length / 2)
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+function squadQuality(squad) {
+    const tier = mean(squad.map(op => op.tier).filter(value => value !== null))
+    const merge = mean(squad.map(op => op.merge).filter(value => value !== null))
+    const equips = mean(squad.map(op => op.equips))
+    const parts = [
+        tier === null ? null : (Math.min(Math.max(tier, 1), 6) - 1) / 5,
+        merge === null ? null : Math.min(merge, 2) / 2,
+        Math.min(equips, 3) / 3
+    ].filter(value => value !== null)
+    return mean(parts)
+}
+
+/** The matches that count for radar and evaluation: tutorial matches are left out. */
+export const rated = matches => matches.filter(match => match.mode !== 'LOCAL')
+
+/** Each axis: { value, score } or null when the range has no data for it. */
+export function radar(matches, { from, to, firstStored = null, charBonds = new Map() }) {
+    const games = rated(matches)
+    const known = games.filter(match => match.won !== null)
+    const wins = known.filter(match => match.won).length
+    const axes = {}
+    axes.win = known.length ? { value: wins / known.length, score: 100 * (wins + 2.5) / (known.length + 5) } : null
+
+    const difficulty = games.map(match => DIFFICULTY_INDEX[match.difficulty]).filter(value => value !== undefined)
+    axes.challenge = difficulty.length ? { value: mean(difficulty), score: mean(difficulty) / 4 * 100 } : null
+
+    // Ratios of totals, so short interrupted runs do not outweigh full ones.
+    const withRounds = games.filter(match => match.rounds > 0)
+    const ratio = (items, part) => {
+        const rounds = items.reduce((sum, match) => sum + match.rounds, 0)
+        return rounds ? items.reduce((sum, match) => sum + part(match), 0) / rounds : null
+    }
+    // 极速 rounds are short by design, so tempo looks only at the other difficulties.
+    const timed = withRounds.filter(match => match.duration !== null && match.difficulty !== 'FAST')
+    const perRound = timed.length >= 5 ? ratio(timed, match => match.duration) : null
+    axes.tempo = perRound === null ? null : { value: perRound, score: scale(perRound, ANCHORS.tempo) }
+
+    // Synergy: the tiers a match's alliances reached (see allianceTier). Core and additional
+    // alliances count alike, since a build can win on additional ones alone.
+    const developed = games.filter(match => match.difficulty !== 'FAST')
+    const withBonds = developed.filter(match => match.bonds)
+    const synergy = withBonds.map(match => synergyPoints(match, charBonds))
+    axes.synergy = synergy.length >= 5 ? { value: mean(synergy), score: scale(mean(synergy), ANCHORS.synergy) } : null
+
+    const squads = developed.filter(match => match.squad).map(match => squadQuality(match.squad)).filter(value => value !== null)
+    axes.build = squads.length >= MIN_SAMPLE ? { value: mean(squads), score: scale(mean(squads), ANCHORS.build) } : null
+
+    const days = new Map()
+    for (const match of games) {
+        const key = dayKey(match.end)
+        days.set(key, (days.get(key) ?? 0) + 1)
+    }
+    // Days before the first stored match cannot have data, so they do not count as idle.
+    const counted = firstStored === null ? from : Math.max(from, startOfDay(firstStored))
+    const spanDays = Math.max(1, daysBetween(counted, to) + 1)
+    if (days.size) {
+        const perDay = games.length / days.size
+        const share = Math.min(1, days.size / spanDays)
+        axes.activity = { value: perDay, score: (scale(perDay, ANCHORS.activityPerDay) + share * 100) / 2 }
+    } else axes.activity = null
+
+    return { axes, sample: games.length, squadSample: squads.length, enough: games.length >= MIN_SAMPLE }
+}
+
+export function grade(axes) {
+    const scores = AXES.map(axis => axes[axis]?.score).filter(score => score !== undefined && score !== null)
+    if (!scores.length) return null
+    const average = mean(scores)
+    return GRADES.find(([, min]) => average >= min)[0]
+}
+
+// ---------- evaluation ----------
+
+/** Five letters; 'X' where the range cannot decide. */
+export function traits(matches, axes) {
+    const games = rated(matches)
+    const solo = games.filter(match => match.mode === 'SINGLE').length
+    const team = games.filter(match => match.mode === 'MULTI').length
+    const graded = games.filter(match => DIFFICULTY_INDEX[match.difficulty] !== undefined)
+    const bold = graded.filter(match => DIFFICULTY_INDEX[match.difficulty] >= 3).length
+    const strategies = new Map()
+    for (const match of games) if (match.strategy) strategies.set(match.strategy, (strategies.get(match.strategy) ?? 0) + 1)
+    const withStrategy = [...strategies.values()].reduce((sum, n) => sum + n, 0)
+    const top = [...strategies.values()].reduce((max, n) => Math.max(max, n), 0)
+
+    // 死守 / 果断: an interruption within the first third of a typical cleared run of the
+    // same difficulty (falling back to all difficulties, then to all matches).
+    // Without a cleared run in range there is no baseline, so the trait stays undecided.
+    const roundsOf = list => list.filter(match => match.rounds > 0).map(match => match.rounds)
+    const cleared = games.filter(match => match.won)
+    const clearedAll = median(roundsOf(cleared))
+    const byDifficulty = new Map()
+    for (const difficulty of new Set(cleared.map(match => match.difficulty))) {
+        byDifficulty.set(difficulty, median(roundsOf(cleared.filter(match => match.difficulty === difficulty))))
+    }
+    const typical = difficulty => byDifficulty.get(difficulty) ?? clearedAll
+    const interrupted = games.filter(match => match.won === false && match.rounds !== null)
+    let hq = 'X'
+    if (interrupted.length >= 3 && clearedAll) {
+        const early = interrupted.filter(match => match.rounds <= typical(match.difficulty) / 3).length
+        hq = early / interrupted.length >= 0.5 ? 'Q' : 'H'
+    }
+    const synergy = axes.synergy?.score
+    const build = axes.build?.score
+    return [
+        solo + team === 0 ? 'X' : solo >= team ? 'S' : 'T',
+        graded.length === 0 ? 'X' : bold / graded.length >= 0.5 ? 'B' : 'D',
+        withStrategy === 0 ? 'X' : top / withStrategy >= 0.4 ? 'F' : 'V',
+        hq,
+        synergy === undefined || build === undefined || synergy === null || build === null ? 'X' : synergy >= build ? 'A' : 'R'
+    ]
+}
+
+/** Why 死守 / 果断 is undecided: 'few' interrupted matches, or 'noClear' (no cleared run to compare with). */
+export function hqReason(matches) {
+    const games = rated(matches)
+    const interrupted = games.filter(match => match.won === false && match.rounds !== null).length
+    if (interrupted < 3) return 'few'
+    return games.some(match => match.won && match.rounds > 0) ? null : 'noClear'
+}
+
+/** Up to three rule-based highlights, as [key, params] for translation. */
+export function highlights(matches, strategyName = id => id) {
+    const games = rated(matches)
+    const found = []
+    const byStrategy = new Map()
+    for (const match of games) {
+        if (!match.strategy || match.won === null) continue
+        const entry = byStrategy.get(match.strategy) ?? { n: 0, wins: 0 }
+        entry.n++
+        if (match.won) entry.wins++
+        byStrategy.set(match.strategy, entry)
+    }
+    const best = [...byStrategy].filter(([, entry]) => entry.n >= 5)
+        .sort((a, b) => b[1].wins / b[1].n - a[1].wins / a[1].n || b[1].n - a[1].n)[0]
+    if (best) found.push(['hl.strategy', { name: strategyName(best[0]), rate: best[1].wins / best[1].n, n: best[1].n }])
+    const streak = longestStreak(games)
+    if (streak >= 2) found.push(['hl.streak', { n: streak }])
+    const hidden = games.reduce((sum, match) => sum + (match.bosses?.hidden ?? 0), 0)
+    if (hidden > 0) found.push(['hl.hidden', { n: hidden }])
+    const hours = new Map()
+    for (const match of games) {
+        const hour = new Date(match.start ?? match.end).getHours()
+        hours.set(hour, (hours.get(hour) ?? 0) + 1)
+    }
+    const favourite = [...hours].sort((a, b) => b[1] - a[1])[0]
+    if (games.length >= 5 && favourite) found.push(['hl.hour', { hour: favourite[0] }])
+    return found.slice(0, 3)
+}
+
+// ---------- summary and most used ----------
+
+export function longestStreak(matches) {
+    let best = 0
+    let run = 0
+    for (const match of [...matches].sort((a, b) => a.end - b.end || a.id.localeCompare(b.id))) {
+        if (match.won === null) continue
+        run = match.won ? run + 1 : 0
+        best = Math.max(best, run)
+    }
+    return best
+}
+
+export function summary(matches) {
+    const known = matches.filter(match => match.won !== null)
+    const wins = known.filter(match => match.won).length
+    const latest = [...matches].reverse().find(match => match.trophyAfter !== null)
+    const changes = matches.filter(match => match.trophyBefore !== null && match.trophyAfter !== null)
+    const timed = matches.filter(match => match.duration !== null)
+    return {
+        matches: matches.length,
+        wins,
+        winRate: known.length ? wins / known.length : null,
+        trophies: latest?.trophyAfter ?? null,
+        trophyChange: changes.length ? changes.reduce((sum, match) => sum + match.trophyAfter - match.trophyBefore, 0) : null,
+        playSeconds: timed.reduce((sum, match) => sum + match.duration, 0),
+        playCovered: timed.length,
+        streak: longestStreak(rated(matches)), // same rule as the highlight
+        kills: matches.reduce((sum, match) => sum + (match.kills ?? 0), 0)
+    }
+}
+
+export function mostUsed(matches, limit = 5) {
+    const strategies = new Map()
+    const alliances = new Map()
+    const operators = new Map()
+    let squads = 0
+    for (const match of matches) {
+        if (match.strategy) {
+            const entry = strategies.get(match.strategy) ?? { id: match.strategy, n: 0, wins: 0, known: 0 }
+            entry.n++
+            if (match.won !== null) { entry.known++; if (match.won) entry.wins++ }
+            strategies.set(match.strategy, entry)
+        }
+        for (const bond of match.bonds ?? []) {
+            const entry = alliances.get(bond.id) ?? { id: bond.id, n: 0, layer: 0 }
+            entry.n++
+            entry.layer = Math.max(entry.layer, bond.layer)
+            alliances.set(bond.id, entry)
+        }
+        if (match.squad) {
+            squads++
+            for (const operatorId of new Set(match.squad.map(op => op.id))) {
+                const entry = operators.get(operatorId) ?? { id: operatorId, n: 0, wins: 0, known: 0 }
+                entry.n++
+                if (match.won !== null) { entry.known++; if (match.won) entry.wins++ }
+                operators.set(operatorId, entry)
+            }
+        }
+    }
+    const top = map => [...map.values()].sort((a, b) => b.n - a.n || a.id.localeCompare(b.id)).slice(0, limit)
+    return { strategies: top(strategies), alliances: top(alliances), operators: top(operators), squads }
+}
+
+// ---------- activity grid ----------
+
+/**
+ * Day cells from the Monday on or before `from` to `to`, as columns of 7. Days before
+ * `firstStored` (the earliest stored match of any range) are marked noData.
+ */
+export function dayGrid(matches, { from, to }, firstStored) {
+    const perDay = new Map()
+    for (const match of matches) {
+        const key = dayKey(match.end)
+        const entry = perDay.get(key) ?? { n: 0, wins: 0 }
+        entry.n++
+        if (match.won) entry.wins++
+        perDay.set(key, entry)
+    }
+    const start = new Date(startOfDay(from))
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+    const firstDay = firstStored === null ? null : startOfDay(firstStored)
+    const days = []
+    for (const date = start; date.getTime() <= to; date.setDate(date.getDate() + 1)) {
+        const ms = date.getTime()
+        const key = dayKey(ms)
+        days.push({
+            day: ms, key,
+            inRange: ms >= startOfDay(from),
+            noData: firstDay === null || ms < firstDay,
+            ...(perDay.get(key) ?? { n: 0, wins: 0 })
+        })
+    }
+    return days
+}
+
+/** Week view: 7 days × 24 hours, oldest day first. */
+export function hourGrid(matches, { to }) {
+    const rows = []
+    for (let back = 6; back >= 0; back--) {
+        const date = new Date(to)
+        date.setDate(date.getDate() - back)
+        rows.push({ day: date.getTime(), hours: Array(24).fill(0) })
+    }
+    for (const match of matches) {
+        const time = match.start ?? match.end
+        const row = rows.find(r => dayKey(r.day) === dayKey(time))
+        if (row) row.hours[new Date(time).getHours()]++
+    }
+    return rows
+}
+
+/** Shade 0–4 relative to the busiest cell (at least 4), GitHub style. */
+export const shade = (n, max) => (n <= 0 ? 0 : Math.min(4, Math.ceil(4 * n / Math.max(4, max))))
+
+// ---------- names from season metadata ----------
+
+function indexBy(value, key) {
+    if (Array.isArray(value)) return value.filter(item => item?.[key] != null).map(item => [String(item[key]), item])
+    return value && typeof value === 'object' ? Object.entries(value) : []
+}
+
+/**
+ * Tier of each activated alliance in a match (0, 1 or 2): by layers, or by how many
+ * distinct operators of the alliance the final squad holds (`charBonds`: operator id →
+ * alliance ids, from season metadata). Operators turned into an alliance by equipment are
+ * not seen, so people-count tiers can read low; an activated alliance is at least tier 1
+ * unless its first tier needs layers it did not reach. `null` without a squad to count.
+ */
+export function allianceTier(match, bond, charBonds) {
+    const rule = ALLIANCE_TIERS[bond.id]
+    if (!rule) return 1
+    const [kind, first, second] = rule
+    if (kind === 'none') return 1
+    if (kind === 'stack') return bond.layer >= second ? 2 : bond.layer >= first ? 1 : 0
+    if (!match.squad || !charBonds.size) return null
+    const members = new Set(match.squad.filter(op => (kind !== 'golden' || (op.merge ?? 0) >= 1) && charBonds.get(op.id)?.includes(bond.id)).map(op => op.id))
+    return members.size >= second ? 2 : 1
+}
+
+/** Synergy points of a match: each activated alliance counts its tier, at least 1. */
+export function synergyPoints(match, charBonds) {
+    return (match.bonds ?? []).reduce((sum, bond) => sum + Math.max(1, allianceTier(match, bond, charBonds) ?? 1), 0)
+}
+
+/** Image hosts the page may load from (Hypergryph's CDNs); anything else is dropped. */
+export function imageUrl(value) {
+    if (typeof value !== 'string' || !value) return ''
+    try {
+        const url = new URL(value)
+        // Same set as the CSP img-src: https, default port, a subdomain of these hosts.
+        if (url.protocol !== 'https:' || url.port !== '') return ''
+        return /\.(hycdn\.cn|hypergryph\.com|skland\.com)$/.test(url.hostname) ? url.href : ''
+    } catch {
+        return ''
+    }
+}
+
+/** Display name of a strategy as the game shows it: character-strategy, e.g. 阿米娅-众志合一. */
+export function strategyName(item) {
+    const text = value => (typeof value === 'string' ? value.trim() : '')
+    return [text(item?.initiatorName), text(item?.name)].filter(Boolean).join('-')
+}
+
+/**
+ * Names and images for strategies, alliances and operators across all stored season
+ * metadata; newer metadata wins. Alliances also carry their kind: 1 core, 2 additional.
+ */
+export function nameIndex(resources) {
+    const names = { strategies: new Map(), alliances: new Map(), operators: new Map(), icons: { strategies: new Map(), alliances: new Map(), operators: new Map() }, allianceKind: new Map(), charBonds: new Map() }
+    const sorted = [...resources].sort((a, b) => (a.fetchedAt ?? 0) - (b.fetchedAt ?? 0))
+    for (const { data } of sorted) {
+        for (const [key, item] of indexBy(data?.strategies, 'strategyId')) {
+            const label = strategyName(item)
+            if (label) names.strategies.set(key, label)
+            const icon = imageUrl(item?.initiatorIconUrl) || imageUrl(item?.iconUrl) // the character's portrait first
+            if (icon) names.icons.strategies.set(key, icon)
+        }
+        for (const [key, item] of indexBy(data?.bonds, 'bondId')) {
+            if (item?.name) names.alliances.set(key, String(item.name))
+            if (imageUrl(item?.iconUrl)) names.icons.alliances.set(key, imageUrl(item.iconUrl))
+            if ([1, 2].includes(Number(item?.bondType))) names.allianceKind.set(key, Number(item.bondType))
+        }
+        for (const [key, item] of indexBy(data?.chars, 'charId')) {
+            if (item?.name) names.operators.set(key, String(item.name))
+            const bonds = Array.isArray(item?.bonds) ? item.bonds.map(bond => id(typeof bond === 'object' ? bond?.bondId ?? bond?.id : bond)).filter(Boolean) : []
+            if (bonds.length) names.charBonds.set(key, bonds)
+            if (imageUrl(item?.avatarUrl)) names.icons.operators.set(key, imageUrl(item.avatarUrl))
+        }
+    }
+    return names
+}
+
+/**
+ * Shape of stored game metadata (never player data): field names, image hosts, how many
+ * alliances of each type, and short text fields of a few strategies.
+ */
+export function metadataShape(resources) {
+    const keys = { strategies: new Set(), bonds: new Set(), chars: new Set() }
+    const hosts = new Set()
+    const strategyText = []
+    const bondTypes = {}
+    const bondsSeen = new Set()
+    for (const { data } of resources) {
+        for (const [kind, key] of [['strategies', 'strategyId'], ['bonds', 'bondId'], ['chars', 'charId']]) {
+            for (const [itemId, item] of indexBy(data?.[kind], key)) {
+                if (!item || typeof item !== 'object') continue
+                for (const field of Object.keys(item)) keys[kind].add(field)
+                for (const value of Object.values(item)) {
+                    if (typeof value === 'string' && value.startsWith('http')) try { hosts.add(new URL(value).hostname) } catch { /* not a URL */ }
+                }
+                if (kind === 'bonds' && !bondsSeen.has(itemId)) {
+                    bondsSeen.add(itemId)
+                    bondTypes[String(item.bondType)] = (bondTypes[String(item.bondType)] ?? 0) + 1
+                }
+                // Short text fields of a few strategies, to tell the strategy name from its character's.
+                if (kind === 'strategies' && strategyText.length < 4) {
+                    strategyText.push(Object.fromEntries(Object.entries(item).filter(([, value]) => typeof value === 'string' && !value.startsWith('http') && value.length <= 24)))
+                }
+            }
+        }
+    }
+    return { fields: Object.fromEntries(Object.entries(keys).map(([kind, set]) => [kind, [...set].sort()])), imageHosts: [...hosts].sort(), bondTypes, strategySamples: strategyText }
+}
+
+// ---------- calibration ----------
+
+const percentiles = values => {
+    if (!values.length) return null
+    const sorted = [...values].sort((a, b) => a - b)
+    const at = p => sorted[Math.min(sorted.length - 1, Math.floor(p * (sorted.length - 1) + 0.5))]
+    const round = value => Math.round(value * 100) / 100
+    return { n: sorted.length, min: round(sorted[0]), p10: round(at(0.1)), p25: round(at(0.25)), median: round(at(0.5)), p75: round(at(0.75)), p90: round(at(0.9)), max: round(sorted.at(-1)) }
+}
+
+/** Alliance tiers outside 极速, and whether squad counts explain each activated alliance. */
+function tierFigures(games, charBonds) {
+    const other = games.filter(match => match.difficulty !== 'FAST' && match.bonds)
+    const byAlliance = {}
+    let checked = 0, explained = 0
+    for (const match of other) {
+        for (const bond of match.bonds) {
+            const tier = allianceTier(match, bond, charBonds)
+            const entry = byAlliance[bond.id] ??= { 0: 0, 1: 0, 2: 0, unknown: 0 }
+            entry[tier ?? 'unknown']++
+            const rule = ALLIANCE_TIERS[bond.id]
+            if (rule?.[0] === 'people' && match.squad && charBonds.size) {
+                checked++
+                const members = new Set(match.squad.filter(op => charBonds.get(op.id)?.includes(bond.id)).map(op => op.id))
+                if (members.size >= rule[1]) explained++
+            }
+        }
+    }
+    return {
+        pointsOutsideRapid: percentiles(other.map(match => synergyPoints(match, charBonds))),
+        byAlliance,
+        peopleCountExplained: checked ? Math.round(100 * explained / checked) / 100 : null,
+        operatorsWithAlliances: charBonds.size
+    }
+}
+
+/** Core (1) and additional (2) alliances per match and their top layers, by result and by 极速 or not. */
+function allianceFigures(games, kind) {
+    return { byResult: allianceSplit(games, kind, [['cleared', match => match.won === true], ['interrupted', match => match.won === false]]),
+        byDifficulty: allianceSplit(games, kind, [['rapid', match => match.difficulty === 'FAST'], ['other', match => match.difficulty !== 'FAST']]) }
+}
+
+function allianceSplit(games, kind, groups) {
+    const withBonds = games.filter(match => match.bonds)
+    const per = (list, pick) => percentiles(list.map(pick))
+    const counted = (match, type) => match.bonds.filter(bond => kind.get(bond.id) === type)
+    const top = bonds => bonds.reduce((max, bond) => Math.max(max, bond.layer), 0)
+    const split = {}
+    for (const [label, list] of groups.map(([name, test]) => [name, withBonds.filter(test)])) {
+        split[label] = {
+            core: per(list, match => counted(match, 1).length),
+            additional: per(list, match => counted(match, 2).length),
+            coreTopLayer: per(list, match => top(counted(match, 1))),
+            additionalTopLayer: per(list, match => top(counted(match, 2))),
+            noCore: list.filter(match => counted(match, 1).length === 0).length
+        }
+    }
+    return { alliances: split, allianceKindKnown: withBonds.some(match => match.bonds.length) ? withBonds.reduce((n, match) => n + match.bonds.filter(bond => kind.has(bond.id)).length, 0) / withBonds.reduce((n, match) => n + match.bonds.length, 0) : null,
+        squads: Object.fromEntries(groups.map(([label, test]) => {
+            const list = games.filter(match => match.squad && test(match))
+            return [label, {
+                quality: percentiles(list.map(match => squadQuality(match.squad)).filter(value => value !== null)),
+                topTier: per(list, match => match.squad.reduce((max, op) => Math.max(max, op.tier ?? 0), 0)),
+                merged: per(list, match => match.squad.filter(op => (op.merge ?? 0) >= 1).length),
+                equips: per(list, match => match.squad.reduce((sum, op) => sum + op.equips, 0))
+            }]
+        })) }
+}
+
+/**
+ * Aggregate distributions for calibrating ANCHORS. Only counts and per-match measures,
+ * no ids, names, uids or times, so the player can share it without sharing records.
+ */
+export function calibration(matches, resources = []) {
+    const games = rated(matches)
+    const withRounds = games.filter(match => match.rounds > 0)
+    const byKey = (list, key) => {
+        const counts = {}
+        for (const match of list) counts[match[key] || '?'] = (counts[match[key] || '?'] ?? 0) + 1
+        return counts
+    }
+    const days = new Map()
+    for (const match of games) days.set(dayKey(match.end), (days.get(dayKey(match.end)) ?? 0) + 1)
+    const clearedRounds = {}
+    for (const difficulty of new Set(games.map(match => match.difficulty))) {
+        clearedRounds[difficulty || '?'] = percentiles(withRounds.filter(match => match.won && match.difficulty === difficulty).map(match => match.rounds))
+    }
+    return {
+        version: 5,
+        tiers: tierFigures(games, nameIndex(resources).charBonds),
+        matches: games.length,
+        tutorialLeftOut: matches.length - games.length,
+        modes: byKey(games, 'mode'),
+        difficulties: byKey(games, 'difficulty'),
+        results: { cleared: games.filter(match => match.won === true).length, interrupted: games.filter(match => match.won === false).length },
+        killsPerRound: percentiles(withRounds.filter(match => match.kills !== null).map(match => match.kills / match.rounds)),
+        secondsPerRound: percentiles(withRounds.filter(match => match.duration !== null).map(match => match.duration / match.rounds)),
+        secondsPerRoundByDifficulty: Object.fromEntries([...new Set(withRounds.map(match => match.difficulty))].map(difficulty => [difficulty || '?',
+            percentiles(withRounds.filter(match => match.duration !== null && match.difficulty === difficulty).map(match => match.duration / match.rounds))])),
+        killsPerRoundByDifficulty: Object.fromEntries([...new Set(withRounds.map(match => match.difficulty))].map(difficulty => [difficulty || '?',
+            percentiles(withRounds.filter(match => match.kills !== null && match.difficulty === difficulty).map(match => match.kills / match.rounds))])),
+        hiddenBossMatches: games.filter(match => match.bosses?.hidden > 0).length,
+        ...allianceFigures(games, nameIndex(resources).allianceKind),
+        metadata: metadataShape(resources),
+        activeAlliances: percentiles(games.filter(match => match.bonds).map(match => match.bonds.length)),
+        topLayer: percentiles(games.filter(match => match.bonds).map(match => Math.max(0, ...match.bonds.map(bond => bond.layer)))),
+        squadQuality: percentiles(games.filter(match => match.squad).map(match => squadQuality(match.squad)).filter(value => value !== null)),
+        squadSize: percentiles(games.filter(match => match.squad).map(match => match.squad.length)),
+        roundsCleared: clearedRounds,
+        roundsInterrupted: percentiles(withRounds.filter(match => match.won === false).map(match => match.rounds)),
+        matchesPerActiveDay: percentiles([...days.values()]),
+        activeDays: days.size
+    }
+}

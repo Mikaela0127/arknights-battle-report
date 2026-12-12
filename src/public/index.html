@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Stronghold Protocol Battle Report</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="theme.js"></script>
+    <script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+    <div class="top-left">
+        <h1 class="brand" data-i18n="app.title"></h1>
+        <button type="button" class="ghost menu-button" id="data-button" popovertarget="data-menu" data-i18n="menu.data"></button>
+    </div>
+    <div class="top-right">
+        <label class="language-pick">
+            <span class="visually-hidden" data-i18n="lang.label"></span>
+            <select id="language-pick"></select>
+        </label>
+        <button type="button" class="ghost icon-button" id="theme-button"></button>
+        <button type="button" class="account-cta" id="account-button" popovertarget="account-menu"></button>
+    </div>
+</header>
+
+<div id="data-menu" class="menu menu-left" popover aria-labelledby="archive-heading">
+    <section id="archive">
+            <h2 id="archive-heading" data-i18n="archive.heading"></h2>
+            <p class="note" data-i18n="archive.body"></p>
+            <p id="archive-count"></p>
+            <div class="row">
+                <button type="button" id="export-button" data-i18n="archive.export"></button>
+                <label class="button secondary" id="import-label" for="import-file" data-i18n="archive.import"></label>
+                <input type="file" id="import-file" class="visually-hidden" accept="application/json,.json">
+                <button type="button" class="danger" id="clear-button" data-i18n="archive.clear"></button>
+            </div>
+            <p class="status" id="archive-status" role="status"></p>
+        </section>
+</div>
+
+<div id="account-menu" class="menu menu-right" popover aria-labelledby="bind-heading">
+    <section id="bind">
+            <h2 id="bind-heading" data-i18n="bind.heading"></h2>
+            <p data-i18n="bind.intro"></p>
+            <p class="note" data-i18n="bind.privacy"></p>
+    
+            <ol class="steps">
+                <li>
+                    <h3 data-i18n="step1.title"></h3>
+                    <p data-i18n="step1.body"></p>
+                    <a class="button" href="https://www.skland.com/" target="_blank" rel="noopener noreferrer" data-i18n="step1.button"></a>
+                </li>
+                <li>
+                    <h3 data-i18n="step2.title"></h3>
+                    <p class="note" id="platform-detected"></p>
+                    <label class="inline">
+                        <span data-i18n="step2.pick"></span>
+                        <select id="platform-pick"></select>
+                    </label>
+                    <p id="platform-instruction"></p>
+                </li>
+                <li>
+                    <h3 data-i18n="step3.title"></h3>
+                    <p data-i18n="step3.body"></p>
+                    <pre class="code"><code id="snippet"></code></pre>
+                    <button type="button" id="copy-snippet" data-i18n="step3.copy"></button>
+                    <span class="status" id="copy-status" role="status"></span>
+                    <p class="note" data-i18n="step3.pasteGuard"></p>
+                </li>
+                <li>
+                    <h3 data-i18n="step4.title"></h3>
+                    <div id="bind-form">
+                        <label for="cred" data-i18n="step4.label"></label>
+                        <div class="row">
+                            <input id="cred" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" data-1p-ignore data-lpignore="true" data-i18n-placeholder="step4.placeholder">
+                            <button type="button" id="bind-button" data-i18n="step4.button"></button>
+                        </div>
+                        <p class="note" data-i18n="step4.clipboardNote"></p>
+                    </div>
+                    <p class="error" id="bind-error" role="alert" hidden></p>
+                </li>
+            </ol>
+        </section>
+    <section id="account" hidden>
+            <h2 id="roles-heading" data-i18n="roles.heading"></h2>
+            <ul class="roles" id="roles"></ul>
+            <div class="row">
+                <button type="button" id="sync-button" disabled data-i18n="sync.button"></button>
+                <span class="status" id="sync-status" role="status"></span>
+            </div>
+            <p class="error" id="sync-error" role="alert" hidden></p>
+            <div class="row">
+                <button type="button" class="secondary" id="unbind-button" data-i18n="unbind.button"></button>
+                <span class="note" data-i18n="unbind.note"></span>
+            </div>
+        </section>
+</div>
+
+<main>
+    <section id="welcome" class="card welcome" hidden>
+        <h2 data-i18n="welcome.heading"></h2>
+        <p data-i18n="app.tagline"></p>
+        <p class="note" data-i18n="welcome.limit"></p>
+        <button type="button" class="big" popovertarget="account-menu" data-i18n="account.bind"></button>
+    </section>
+
+    <section id="report" class="card" hidden></section>
+
+    <section id="matches" class="card">
+        <div class="section-head">
+            <h2 data-i18n="matches.heading"></h2>
+            <p id="matches-filter" hidden>
+                <label for="matches-role" data-i18n="matches.role"></label>
+                <select id="matches-role"></select>
+            </p>
+        </div>
+        <p class="note" id="matches-empty" data-i18n="matches.empty"></p>
+        <div id="matches-list" class="match-list"></div>
+        <p class="note" id="matches-limited" hidden></p>
+        <button type="button" class="secondary" id="show-all" hidden data-i18n="matches.showAll"></button>
+    </section>
+</main>
+
+<footer>
+    <p data-i18n="footer.disclaimer"></p>
+</footer>
+</body>
+</html>

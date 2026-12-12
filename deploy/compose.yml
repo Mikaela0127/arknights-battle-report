@@ -1,0 +1,15 @@
+# Example: run the released image behind a reverse proxy on the same host. Copy it,
+# update.sh and the systemd units to the server (outside this repo). IMAGE is a verified
+# digest that update.sh writes to .env; never point it at a tag.
+services:
+  battle-report:
+    image: ${IMAGE:?run update.sh first}
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:3001:3001" # only the reverse proxy on this host reaches it
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64

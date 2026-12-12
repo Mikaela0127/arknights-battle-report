@@ -1,0 +1,10 @@
+# Weekly update PRs for the pinned base image and actions. Merging one deploys nothing;
+# a new version tag does.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /src
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

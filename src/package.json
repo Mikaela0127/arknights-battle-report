@@ -1,0 +1,12 @@
+{
+  "name": "arknights-battle-report",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Keep and report your own Arknights Stronghold Protocol matches from Skland.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  }
+}
