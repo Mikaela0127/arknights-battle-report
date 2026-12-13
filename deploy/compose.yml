@@ -9,9 +9,12 @@ services:
     ports:
       - "127.0.0.1:3001:3001" # only the reverse proxy on this host reaches it
     read_only: true
-    # Recovery-code backups (ciphertext only). Leave both lines out to run without them.
+    # Recovery-code backups (ciphertext only) and opt-in anonymous calibration summaries,
+    # both on the /data volume. Leave out a variable to run without that feature, and the
+    # volume when both are out.
     environment:
       VAULT_DIR: /data/vaults
+      CALIBRATION_DIR: /data/calibration
     volumes:
       - backups:/data
     cap_drop: [ALL]
