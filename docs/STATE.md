@@ -21,19 +21,18 @@
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
 - Images unseen with real metadata (hosts: bbs/web.hycdn.cn); ja alliance terms unverified.
-- No grid month labels; B服 untested; Chrome may offer to save the Cred field (untested).
+- No grid month labels; B服 untested; Chrome may offer to save the Cred field (untested);
+  `grid.*` strings still await their text review.
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
 - Server details for the deploy: SSH alias, domain, Caddy config location, CPU arch.
-- Later: game names in 繁中/English/日本語 (ja difficulty names unverified); R6 share image.
+- Later: game names in 繁中/English/日本語 (ja difficulty names unverified).
 
 ## Last verified
-- 2026-12-13: `(cd src && npm test)` 62/62; QR tab checked at 127.0.0.1:3001 (code
-  shown, polling stops on tab switch and menu close).
+- 2026-12-13: `(cd src && npm test)` 66/66; share image, token tab and phone layout
+  checked at 127.0.0.1:3001 (four languages, 375 px wide).
 - 2026-12-13 (v0.2.0 live): site 200 over HTTPS with CSP/HSTS/noindex headers; Skland
   preflight allows any origin; first timed update succeeded.
-- 2026-12-13: `(cd src && npm test)` 45/45; activity views checked at 127.0.0.1:3001
-  with synthetic data (week, 30 days, season; light and dark; hover tooltips).
 - 2026-12-12: `deploy/update.sh` run locally against the v0.1.0 release (verify,
   healthy, no-op rerun; failure path skips the digest).
