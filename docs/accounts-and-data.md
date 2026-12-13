@@ -26,6 +26,9 @@ decisions (section 8). Nothing here is built yet.
 per-player aggregates. For B, first improve local persistence. Add end-to-end encrypted
 sync with a recovery code only if players ask for cross-device history.
 
+**Update, 2026-12-13:** the owner asked for the recovery code, so phase 3b (encrypted
+sync) was built ahead of phases 0–2. See "Recovery-code backup as built" in section 6.
+
 ## 2. Options compared
 
 | Option | Meets | Burden for one maintainer | What a breach exposes |
@@ -247,6 +250,30 @@ reversible pseudonym, not anonymisation.
 
 The consent card ships with phase 1, never before it. A prompt for an upload that
 does not exist yet would mislead.
+
+### Recovery-code backup as built (phase 3b, 2026-12-13)
+
+- **Code:** 28 Crockford base32 characters, made of 120 random bits and a 16-bit
+  SHA-256 check. The 4 trailing bits must be zero.
+- **Keys:** HKDF-SHA-256 derives two values from the code with different info strings:
+  a 256-bit vault id and an AES-256-GCM key.
+- **Blob:** a format byte, then the IV, then AES-GCM of the gzipped archive JSON. The
+  AAD is the format byte plus the id.
+- **API:** `GET`/`PUT`/`DELETE /api/vault`, with the id in the `X-Vault-Id` header so
+  it stays out of access logs.
+  - Writes are conditional: `If-None-Match: *` to create, `If-Match` to replace.
+  - The server stores the blob in a file named SHA-256(id), writing it atomically.
+  - Caps: 1 MB per blob, 2000 vaults, 512 MB in total.
+  - Expiry: 180 days without use.
+  - Creating vaults is limited per client: 3 an hour and 6 a day.
+- **Client:**
+  - Backups share the archive lock with sync, import and clear. A backup runs after new
+    matches arrive and when the page opens; it pulls, merges, re-encrypts and pushes,
+    retrying on a version conflict.
+  - A blob that fails to decrypt is never overwritten.
+  - Clearing the archive turns backup off in that browser. "Turn off in this browser"
+    keeps the server copy; "Turn off and delete" removes it.
+- **Not done:** blob padding (sizes leak roughly how many matches a player has).
 
 ## 7. What stays the same
 
