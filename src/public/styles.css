@@ -447,25 +447,33 @@ footer button.link-button { color: var(--muted); font-size: 0.85rem; }
 [data-theme="dark"] .card { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03); }
 
 /* ---------- entry animation (intro.js) ----------
-   Always dark, whatever the theme. Only shown while html[data-intro="play"]. */
+   Dark by default; the light theme gets a blueprint palette. Only shown while
+   html[data-intro="play"]. Colours come from the --i* tokens below. */
 @property --hole { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 .intro { display: none; }
 html[data-intro="play"] { overflow: hidden; }
 html[data-intro="play"] .intro {
-    --ia: #00e6b0; --ia-glow: rgb(0 230 176 / 0.45); --il: rgb(255 255 255 / 0.1);
+    --ia: #00e6b0; --ia-rgb: 0 230 176; --ia-glow: rgb(0 230 176 / 0.45);
+    --face-rgb: 255 255 255; --il: rgb(255 255 255 / 0.1); --ink: #e9f2ef;
+    --ibg: radial-gradient(ellipse 70% 60% at 50% 58%, #13221e 0%, #0a0d0d 60%, #040505 100%);
     --tile: min(7.4vmin, 52px);
     display: block; position: fixed; inset: 0; z-index: 1000; overflow: hidden; cursor: pointer;
-    color: #e9f2ef; -webkit-user-select: none; user-select: none;
-    background: radial-gradient(ellipse 70% 60% at 50% 58%, #13221e 0%, #0a0d0d 60%, #040505 100%);
+    color: var(--ink); -webkit-user-select: none; user-select: none; background: var(--ibg);
     /* Fail-safe: gone after 7 s even if intro.js stops early. */
     animation: intro-failsafe 0.4s ease 7s forwards;
+}
+/* Light theme: a blueprint on pale paper, ink-green markers with a softer glow. */
+html[data-theme="light"][data-intro="play"] .intro {
+    --ia: #007a5e; --ia-rgb: 0 122 94; --ia-glow: rgb(0 122 94 / 0.28);
+    --face-rgb: 16 56 46; --il: rgb(16 56 46 / 0.16); --ink: #14201c;
+    --ibg: radial-gradient(ellipse 70% 60% at 50% 58%, #ffffff 0%, #eef2f1 55%, #dde5e2 100%);
 }
 @keyframes intro-failsafe { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 /* Faint tactical grid and scan lines over the whole screen. */
 .intro::before {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     background:
-        repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px),
+        repeating-linear-gradient(0deg, rgb(var(--face-rgb) / 0.025) 0 1px, transparent 1px 3px),
         linear-gradient(var(--il) 1px, transparent 1px) 0 0 / 48px 48px,
         linear-gradient(90deg, var(--il) 1px, transparent 1px) 0 0 / 48px 48px;
     -webkit-mask-image: radial-gradient(ellipse at 50% 55%, #000 10%, transparent 75%);
@@ -482,21 +490,21 @@ html[data-intro="play"] .intro {
 .intro.run .intro-camera { opacity: 1; transform: translateY(-7vmin) rotateX(57deg) rotateZ(45deg) scale(1); }
 .intro-board {
     position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr);
-    transform-style: preserve-3d; outline: 1px solid rgb(0 230 176 / 0.25); outline-offset: calc(var(--tile) * 0.18);
+    transform-style: preserve-3d; outline: 1px solid rgb(var(--ia-rgb) / 0.25); outline-offset: calc(var(--tile) * 0.18);
 }
 .intro.run .intro-board, .intro.run .intro-core { animation: intro-drift 7s linear 1.6s both; }
 @keyframes intro-drift { to { rotate: z 14deg; } }
 .intro-board i {
     --h: 2px; position: relative; transform-style: preserve-3d; opacity: 0;
-    background: rgb(255 255 255 / 0.045); border: 1px solid var(--il);
+    background: rgb(var(--face-rgb) / 0.045); border: 1px solid var(--il);
     transform: translateZ(-180px);
     transition: transform 0.75s cubic-bezier(0.2, 0.9, 0.25, 1.15) calc(0.2s + var(--d, 0ms)),
         opacity 0.4s ease calc(0.2s + var(--d, 0ms));
 }
-.intro-board i.alt { background: rgb(255 255 255 / 0.085); }
+.intro-board i.alt { background: rgb(var(--face-rgb) / 0.085); }
 .intro.run .intro-board i { opacity: 1; transform: translateZ(var(--h)); }
 /* Side faces of each block, hanging from its near edges down to the board. */
-.intro-board i::before, .intro-board i::after { content: ""; position: absolute; background: rgb(255 255 255 / 0.07); }
+.intro-board i::before, .intro-board i::after { content: ""; position: absolute; background: rgb(var(--face-rgb) / 0.07); }
 .intro-board i::before { left: -1px; right: -1px; top: 100%; height: var(--h); transform-origin: top; transform: rotateX(-90deg); }
 .intro-board i::after { top: -1px; bottom: -1px; left: 100%; width: var(--h); transform-origin: left; transform: rotateY(90deg); }
 /* Deployment markers rise last, as glowing pillars. */
@@ -504,11 +512,11 @@ html[data-intro="play"] .intro {
     background: var(--ia); border-color: var(--ia); box-shadow: 0 0 22px var(--ia-glow);
     transition-delay: calc(0.95s + var(--d, 0ms)), calc(0.95s + var(--d, 0ms));
 }
-.intro-board i.lit::before, .intro-board i.lit::after { background: linear-gradient(rgb(0 230 176 / 0.85), rgb(0 230 176 / 0.12)); }
+.intro-board i.lit::before, .intro-board i.lit::after { background: linear-gradient(rgb(var(--ia-rgb) / 0.85), rgb(var(--ia-rgb) / 0.12)); }
 /* A scan band sweeps the board once it has formed. */
 .intro-board::after {
     content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateZ(3px);
-    background: linear-gradient(90deg, transparent, rgb(0 230 176 / 0.4), transparent) no-repeat;
+    background: linear-gradient(90deg, transparent, rgb(var(--ia-rgb) / 0.4), transparent) no-repeat;
     background-size: 28% 100%; background-position: -40% 0; opacity: 0;
 }
 .intro.run .intro-board::after { animation: intro-scan 1.3s ease-in-out 1.25s both; }
@@ -518,10 +526,10 @@ html[data-intro="play"] .intro {
 .intro-core i {
     --r: calc(var(--tile) * 1.7); position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1);
     width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; opacity: 0;
-    border: 1.5px solid var(--ia); box-shadow: 0 0 14px var(--ia-glow), inset 0 0 14px rgb(0 230 176 / 0.2);
+    border: 1.5px solid var(--ia); box-shadow: 0 0 14px var(--ia-glow), inset 0 0 14px rgb(var(--ia-rgb) / 0.2);
 }
 .intro-core i:nth-child(2) { --r: calc(var(--tile) * 1.25); border-style: dashed; }
-.intro-core i:nth-child(3) { --r: calc(var(--tile) * 0.55); border-width: 2px; background: rgb(0 230 176 / 0.12); }
+.intro-core i:nth-child(3) { --r: calc(var(--tile) * 0.55); border-width: 2px; background: rgb(var(--ia-rgb) / 0.12); }
 .intro.run .intro-core i:nth-child(1) { animation: intro-ring-a 3.4s linear 0.7s infinite, intro-show 0.6s ease 0.7s forwards; }
 .intro.run .intro-core i:nth-child(2) { animation: intro-ring-b 2.6s linear 0.8s infinite, intro-show 0.6s ease 0.8s forwards; }
 .intro.run .intro-core i:nth-child(3) { animation: intro-ring-c 1.8s linear 0.9s infinite, intro-show 0.6s ease 0.9s forwards; }
@@ -548,7 +556,7 @@ html[data-intro="play"] .intro {
 }
 .intro-name {
     font-size: clamp(1.5rem, 5.4vmin, 3.2rem); font-weight: 800; letter-spacing: 0.14em; line-height: 1.15;
-    padding: 0 0.2em; text-shadow: 0 0 26px rgb(0 230 176 / 0.4);
+    padding: 0 0.2em; text-shadow: 0 0 26px rgb(var(--ia-rgb) / 0.4);
     clip-path: inset(0 100% 0 0); transition: clip-path 0.7s cubic-bezier(0.7, 0, 0.2, 1) 1.3s;
 }
 .intro-rule {
@@ -560,9 +568,9 @@ html[data-intro="play"] .intro {
 .intro.run .intro-name { clip-path: inset(0 0 0 0); animation: intro-glitch 0.32s steps(2, end) 2.05s both; }
 .intro.run .intro-rule { transform: scaleX(1); }
 @keyframes intro-glitch {
-    0% { translate: 3px 0; text-shadow: -3px 0 rgb(255 70 90 / 0.8), 3px 0 rgb(0 230 176 / 0.9); }
-    50% { translate: -2px 0; text-shadow: 2px 0 rgb(255 70 90 / 0.8), -2px 0 rgb(0 230 176 / 0.9); }
-    100% { translate: 0 0; text-shadow: 0 0 26px rgb(0 230 176 / 0.4); }
+    0% { translate: 3px 0; text-shadow: -3px 0 rgb(255 70 90 / 0.8), 3px 0 rgb(var(--ia-rgb) / 0.9); }
+    50% { translate: -2px 0; text-shadow: 2px 0 rgb(255 70 90 / 0.8), -2px 0 rgb(var(--ia-rgb) / 0.9); }
+    100% { translate: 0 0; text-shadow: 0 0 26px rgb(var(--ia-rgb) / 0.4); }
 }
 .intro-progress {
     position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--ia);
