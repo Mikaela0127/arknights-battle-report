@@ -8,13 +8,14 @@
 - Live since 2026-12-13 (run 49140795431): GitHub link in the header, pick a stored role
   to update it, recovery-code backups (`src/public/vault.js`, `src/vault-store.js`,
   `/api/vault`; "Recovery-code backup as built" in `docs/accounts-and-data.md`).
-- Merged into main (not pushed, not deployed): anonymous calibration upload + consent
-  card (`src/public/calibration.js`, `src/calibration-*.js`, `/api/calibration`), schema 1
-  as built in `docs/accounts-and-data.md` §8; strings dual-drafted and T3-reviewed.
+- Live since 2026-12-13 (run 49165720193): anonymous calibration upload + consent card
+  (`src/public/calibration.js`, `src/calibration-*.js`, `/api/calibration`; schema 1 in
+  `docs/accounts-and-data.md` §8). Off on the server: no CALIBRATION_DIR yet, so the
+  route answers 503 and the page says it is not collecting.
 
 ## Next step
-- Push when the owner asks: T3 push review of `git diff origin/main..main`, disclosure
-  scan, and approval to add `CALIBRATION_DIR=/data/calibration` to the server compose.
+- With the owner's approval, add `CALIBRATION_DIR: /data/calibration` to the server
+  compose (as in `deploy/compose.yml`), recreate, then POST/DELETE a test row.
 - Later: offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8).
 
 ## Known broken / left alone
@@ -24,14 +25,14 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Approve the push and the server change it needs (CALIBRATION_DIR).
+- Approve the server change that turns calibration on (CALIBRATION_DIR).
 
 ## Last verified
 - 2026-12-13: `docker build -t arknights-battle-report:dev src`, preview `battle-report-dev`:
   backup create, restore, clear, turn off locally, delete; role pick; 375 px.
 - 2026-12-13: run 49140795431 passed; backups enabled on the server (volume + VAULT_DIR);
   live `/api/vault` create, read, delete with a random id: 200, 200, 200, then 404.
-- 2026-12-13, main after merge `e66e5f6`: `(cd src && npm test)` 120/120. Before the merge, preview
-  `battle-report-dev` (CALIBRATION_DIR set): upload on load, delete leaves `{}`, four languages.
+- 2026-12-13: `(cd src && npm test)` 121/121; run 49165720193 passed; live `calibration.js`
+  200 and `POST /api/calibration` 503 (feature off).
 - The calibration worktree `.claude/worktrees/calib-main` and the `wf/20261213-calib/*` branches
   are merged and can be removed (ask first).
