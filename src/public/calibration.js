@@ -158,10 +158,11 @@ export function calibrationPayload(stored, resources = []) {
     const developed = games.filter(match => match.difficulty !== 'FAST')
     const charBonds = nameIndex(Array.isArray(resources) ? resources : []).charBonds
 
+    // Fixed key order, so the payload does not show which difficulty was played first.
     const difficulties = {}
-    for (const match of games) {
-        const key = difficultyKey(match.difficulty)
-        difficulties[key] = (difficulties[key] ?? 0) + 1
+    for (const key of [...DIFFICULTIES, 'OTHER']) {
+        const n = games.filter(match => difficultyKey(match.difficulty) === key).length
+        if (n) difficulties[key] = n
     }
     const killsPerRound = match => (match.kills === null ? null : match.kills / match.rounds)
     const secondsPerRound = match => (match.duration === null ? null : match.duration / match.rounds)

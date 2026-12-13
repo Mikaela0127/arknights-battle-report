@@ -147,6 +147,17 @@ test('rejects values off the rounding by more than float noise', () => {
     assert.equal(payloadProblem(changed(p => { p.stats.secondsPerRound = q(95, 120.0000001, 180) })), 'stats.secondsPerRound')
 })
 
+test('canonicalPayload sorts every key, so the sent order carries nothing', () => {
+    const shuffled = changed(p => {
+        p.results = { unknown: p.results.unknown, interrupted: p.results.interrupted, cleared: p.results.cleared }
+        p.stats = Object.fromEntries(Object.entries(p.stats).reverse())
+    })
+    const sorted = object => JSON.stringify(object) === JSON.stringify(Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : 1))))
+    const canonical = canonicalPayload(shuffled)
+    for (const map of [canonical.modes, canonical.difficulties, canonical.results, canonical.stats]) assert.ok(sorted(map))
+    assert.equal(JSON.stringify(canonical), JSON.stringify(canonicalPayload(fullPayload())))
+})
+
 test('canonicalPayload snaps tolerated float noise and keeps nothing else', () => {
     const noisy = changed(p => {
         p.results = { cleared: 0.1 + 0.7, interrupted: 0.15, unknown: 0.05 }

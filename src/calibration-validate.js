@@ -118,7 +118,9 @@ export function validatePayload(p) {
 
 const snapProportion = value => Math.round(value * 100) / 100 || 0 // never -0
 const snapCoarse = value => value === 0 ? 0 : Number(value.toPrecision(2))
-const snapMap = (object, snap) => Object.fromEntries(Object.entries(object).map(([key, value]) => [key, snap(value)]))
+// Keys come out sorted, so the order a client sent them in cannot carry hidden data.
+const sortedEntries = object => Object.entries(object).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+const snapMap = (object, snap) => Object.fromEntries(sortedEntries(object).map(([key, value]) => [key, snap(value)]))
 const snapQuartiles = q => Object.fromEntries(QUARTILES.map(key => [key, snapCoarse(q[key])]))
 
 /**
@@ -128,9 +130,8 @@ const snapQuartiles = q => Object.fromEntries(QUARTILES.map(key => [key, snapCoa
  */
 export function canonicalPayload(p) {
     const stats = {}
-    for (const [key, value] of Object.entries(p.stats)) {
-        stats[key] = Object.hasOwn(STAT_BOUNDS, key) ? snapQuartiles(value)
-            : Object.fromEntries(Object.entries(value).map(([difficulty, q]) => [difficulty, snapQuartiles(q)]))
+    for (const [key, value] of sortedEntries(p.stats)) {
+        stats[key] = Object.hasOwn(STAT_BOUNDS, key) ? snapQuartiles(value) : snapMap(value, snapQuartiles)
     }
     return {
         schema: p.schema,
