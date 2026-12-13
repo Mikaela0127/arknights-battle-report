@@ -283,16 +283,29 @@ does not exist yet would mislead.
 
 ## 8. Decisions for the owner
 
-1. No account system: build the calibration upload now, and leave cross-device sync
-   until players ask for it?
-2. Consent placement: decided, a required choice on the bind panel before the first
-   import (section 4).
-3. Keep the deletable slot (one-click deletion and no double counting, but
-   pseudonymous), or fire-and-forget uploads (more anonymous, no deletion)?
-4. Thresholds:
-   - at least 10 matches per upload;
-   - 180-day retention;
-   - cohort floor of 50 overall and 30 per stratum for the first anchors, recut at 100
-     and 50.
-5. Strip other players' data from stored multiplayer matches on save?
-6. A non-personal contact address for the privacy notice.
+Answered 2026-12-13:
+
+1. No account system: yes. The recovery-code sync was also built (phase 3b).
+2. Consent placement: a required choice on the bind panel before the first import.
+3. The deletable slot is kept.
+4. Thresholds as designed: at least 10 rated matches per upload, at most weekly and
+   after 5 new matches; 180 days promised. Rows expire after 5 calendar months, about
+   151 days at most, because the server keeps only the month.
+   - **Early anchors:** until the first gate (30 players), recompute the anchors every 3
+     new players. Each early anchor is a blend: (n × cohort value + k × current value) /
+     (n + k), with k = 10. This keeps a cohort of 3 from replacing the one-player anchors
+     outright, and from publishing values that sit close to one person's figures.
+5. Teammates' data stays in local records for now; it is never uploaded.
+6. Privacy contact: the repository's GitHub Issues page.
+
+### Payload schema 1 as built
+
+- **Modes:** only `SINGLE`, `MULTI` and `OTHER`. A closed list, so a modified client
+  cannot store free text in a key.
+- **Difficulties:** `FUNNY`, `NORMAL`, `HARD`, `ABYSS`, `FAST` and `OTHER`.
+- **Bounds:** `topLayer` up to 200 (real layers reach about 150). `squadQuality` is the
+  0–1 score.
+- **Quartile values:** non-zero values are at least 0.01, with 2 significant digits. The
+  server stores the snapped values, not what was sent.
+- **Code:** `src/calibration-validate.js` (server) and `src/public/calibration.js`
+  (browser).
