@@ -26,6 +26,8 @@
         "--read-only",
         "-e",
         "VAULT_DIR=/data/vaults",
+        "-e",
+        "CALIBRATION_DIR=/data/calibration",
         "-v",
         "battle-report-dev-data:/data",
         "-p",
