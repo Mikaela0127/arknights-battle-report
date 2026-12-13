@@ -13,7 +13,12 @@
   `docs/accounts-and-data.md` §8). Enabled on the server (CALIBRATION_DIR on the /data
   volume); no rows yet.
 
+- Branch `visual/intro-and-art` (`57a1a63`, not merged): 3D entry animation
+  (`src/public/intro.js`, `#intro` in `index.html`) and a tactical art pass in `styles.css`.
+
 ## Next step
+- Owner reviews the branch in preview `battle-report-dev` (replay the intro: clear the
+  `abr.intro` sessionStorage key and reload); then merge into main or iterate.
 - Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8):
   read the calibration file, recompute anchors every 3 players until 30.
 
