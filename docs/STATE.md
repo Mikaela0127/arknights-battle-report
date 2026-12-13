@@ -13,8 +13,8 @@
   `docs/accounts-and-data.md` §8). Enabled on the server (CALIBRATION_DIR on the /data
   volume); no rows yet.
 
-- Branch `visual/intro-and-art` (`57a1a63`, not merged): 3D entry animation
-  (`src/public/intro.js`, `#intro` in `index.html`) and a tactical art pass in `styles.css`.
+- Branch `visual/intro-and-art` (not merged): 3D entry animation (`src/public/intro.js`,
+  `#intro` in `index.html`; dark scene, blueprint palette in light) and a tactical art pass.
 
 ## Next step
 - Owner reviews the branch in preview `battle-report-dev` (replay the intro: clear the
