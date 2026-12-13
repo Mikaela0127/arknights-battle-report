@@ -16,9 +16,6 @@
   `wf/20261213-calib/integration`; nothing merged into main yet.
 
 ## Next step
-- Backups answer 503 on the site until the server's compose gets the `/data` volume and
-  `VAULT_DIR=/data/vaults` (see `deploy/compose.yml`); its reverse proxy must not log
-  request headers. Needs the owner's approval (server change).
 - When the workflow finishes: review `git diff main..wf/20261213-calib/integration`,
   run the four-language text through the two-draft review, then ask before merging.
 
@@ -30,10 +27,11 @@
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
 - Design decisions in `docs/accounts-and-data.md` section 8, incl. a privacy contact.
-- Approve the server compose change for backups; approve merging the calibration branch.
+- Approve merging the calibration branch, and the server change it needs (CALIBRATION_DIR).
 
 ## Last verified
 - 2026-12-13: `(cd src && npm test)` 79/79; then `docker build -t arknights-battle-report:dev src` and
   preview `battle-report-dev` (adds the `/data` volume and `VAULT_DIR`): backup create,
   restore with typos, clear, turn off locally, delete; role pick; 375 px.
-- 2026-12-13: run 49140795431 passed; live `app.js` has the backup code, `/api/vault` 503.
+- 2026-12-13: run 49140795431 passed; backups enabled on the server (volume + VAULT_DIR);
+  live `/api/vault` create, read, delete with a random id: 200, 200, 200, then 404.
