@@ -13,11 +13,10 @@
 - Public repo (tag ruleset, signed GHCR releases). v0.2.0 deployed as a public test
   (HTTPS, no password, noindex), update timer every 15 min; Cred binding works live.
   Server facts are only in the user's local server-ops log.
-- Now: three binding methods implemented, uncommitted: paste Cred; QR via a stateless
-  relay (`src/qr-relay.js`, `/api/qr/*`, no Shumei SDK: the cred exchange works
-  without dId); official-site console snippet (`buildTokenSnippet`). Own QR encoder
-  `src/public/qr-code.js`. T3 review round 1 running. Next: apply it, merge its text
-  draft into strings.js, commit; the user tests a real scan after a release.
+- Done locally (commit 2da5b9f, T3 review converged in 3 rounds): three binding
+  methods: paste Cred; QR via stateless relay `src/qr-relay.js`; official-site console
+  snippet. Next: on the user's go, push and tag `v0.3.0`; then the user tests a real
+  QR scan and the official-site snippet on the live site.
 - Later: text review of `grid.*` strings; push local doc commits.
 
 ## Known broken / left alone
