@@ -10,15 +10,15 @@
   examples in `deploy/` (Caddy HTTPS, verified-digest updates).
 
 ## Next step
-- Public repo, signed GHCR releases; public test deployment (HTTPS, noindex) updated
-  by a timer. Server facts only in the user's local server-ops log.
+- Public test deployment (HTTPS, noindex); server facts only in the local ops log.
 - v0.3.1 live. Committed locally, not pushed: deploy on every push to main touching
   `src/` or the workflow (build = run*100+attempt, signed label; `deploy/update.sh`
   refuses lower builds; timer every 2 min). The server's update.sh and timer must be
   replaced by hand before or with that push; the old script rejects main-signed images.
-- Committed locally: report opens on 30 days; UI restyled (sliding pill
-  `src/public/slider.js`, translucent header and menus).
-- Next: replace update.sh and the timer on the server (user approval), then push.
+- Also committed: report opens on 30 days; sliding pills (`src/public/slider.js`).
+- Push review passed (all four commits up to f494d25); push is approved by the user.
+- The server has the new `deploy/update.sh`; the new timer waits for the user's sudo.
+- Next: after the push, check the release run and the live site's new `slider.js`.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
@@ -28,7 +28,7 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Server details for the deploy: SSH alias, domain, Caddy config location, CPU arch.
+- Installing the 2-minute timer needs sudo on the server: the user does it.
 - Later: game names in 繁中/English/日本語 (ja difficulty names unverified).
 
 ## Last verified
