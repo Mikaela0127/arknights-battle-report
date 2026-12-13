@@ -4,7 +4,7 @@ LABEL org.opencontainers.image.source="https://github.com/Mikaela0127/arknights-
       org.opencontainers.image.description="Battle reports from your own Arknights Stronghold Protocol matches" \
       org.opencontainers.image.licenses="MIT"
 WORKDIR /app
-COPY package.json server.js ./
+COPY package.json server.js qr-relay.js ./
 COPY public ./public
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001
 USER node

@@ -45,12 +45,28 @@
             <h2 id="bind-heading" data-i18n="bind.heading"></h2>
             <p data-i18n="bind.intro"></p>
             <p class="note" data-i18n="bind.privacy"></p>
-    
-            <ol class="steps">
+
+            <div class="method-tabs" role="tablist" data-i18n-label="method.label">
+                <button type="button" role="tab" class="method-tab" id="tab-cred" data-method="cred" aria-controls="method-steps" data-i18n="method.cred"></button>
+                <button type="button" role="tab" class="method-tab" id="tab-qr" data-method="qr" aria-controls="method-qr" data-i18n="method.qr"></button>
+                <button type="button" role="tab" class="method-tab" id="tab-token" data-method="token" aria-controls="method-steps" data-i18n="method.token"></button>
+            </div>
+
+            <div id="method-qr" class="qr-panel" role="tabpanel" aria-labelledby="tab-qr" hidden>
+                <p data-i18n="qr.body"></p>
+                <p class="note" data-i18n="qr.privacy"></p>
+                <div class="qr-box" id="qr-box" hidden></div>
+                <p class="status" id="qr-status" role="status"></p>
+                <button type="button" id="qr-start" data-i18n="qr.start"></button>
+                <p class="error" id="qr-error" role="alert" hidden></p>
+                <p class="note" data-i18n="qr.otherDevice"></p>
+            </div>
+
+            <ol class="steps" id="method-steps" role="tabpanel">
                 <li>
-                    <h3 data-i18n="step1.title"></h3>
-                    <p data-i18n="step1.body"></p>
-                    <a class="button" href="https://www.skland.com/" target="_blank" rel="noopener noreferrer" data-i18n="step1.button"></a>
+                    <h3 id="step1-title"></h3>
+                    <p id="step1-body"></p>
+                    <a class="button" id="step1-link" target="_blank" rel="noopener noreferrer"></a>
                 </li>
                 <li>
                     <h3 data-i18n="step2.title"></h3>
@@ -63,7 +79,7 @@
                 </li>
                 <li>
                     <h3 data-i18n="step3.title"></h3>
-                    <p data-i18n="step3.body"></p>
+                    <p id="step3-body"></p>
                     <pre class="code"><code id="snippet"></code></pre>
                     <button type="button" id="copy-snippet" data-i18n="step3.copy"></button>
                     <span class="status" id="copy-status" role="status"></span>

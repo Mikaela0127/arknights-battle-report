@@ -1,6 +1,7 @@
 import { LANGUAGES, initialLanguage, saveLanguage, translate } from './i18n.js'
-import { PLATFORMS, buildSnippet, detectPlatform, platformNames } from './platform.js'
-import { SklandError, createClient, normalizeCred } from './skland.js'
+import { PLATFORMS, buildSnippet, buildTokenSnippet, detectPlatform, platformNames } from './platform.js'
+import { SklandError, createClient, credFromCode, normalizeCred } from './skland.js'
+import { encodeQr, qrPath } from './qr-code.js'
 import { buildExport, missingVersions, parseArchive, toStoredMatch } from './archive-core.js'
 import { openArchive } from './archive-db.js'
 import { RANGES, nameIndex } from './report-core.js'
@@ -11,6 +12,14 @@ const MAX_IMPORT_BYTES = 200 * 1024 * 1024
 const RECENT_LIMIT = 30
 const RANGE_KEY = 'abr.range'
 const THEME_KEY = 'abr.theme'
+const QR_POLL_MS = 2000
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+// How each console method differs: the site to log in on and the snippet to run there.
+const METHODS = {
+    cred: { site: 'skland.com', url: 'https://www.skland.com/', prefix: 'step1', bodyKey: 'step3.body' },
+    token: { site: 'ak.hypergryph.com', url: 'https://ak.hypergryph.com/user/login', prefix: 'token.step1', bodyKey: 'token.step3Body' }
+}
 
 function savedRange() {
     try {
@@ -24,6 +33,7 @@ function savedRange() {
 const state = {
     language: initialLanguage(globalThis.localStorage, navigator),
     platform: detectPlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints }),
+    method: 'cred', // 'cred' | 'qr' | 'token'
     client: null, // holds the Cred; memory only
     roles: [], // roles of the bound account
     uid: '', // role used for fetching
@@ -97,10 +107,11 @@ function applyLanguage() {
     for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel))
     // Status lines were written in the previous language; drop them.
     for (const id of ['copy-status', 'sync-status', 'archive-status']) $(id).textContent = ''
-    for (const id of ['bind-error', 'sync-error']) showError(id, '')
+    for (const id of ['bind-error', 'sync-error', 'qr-error']) showError(id, '')
+    stopQr()
     renderLanguages()
     renderTheme()
-    renderPlatform()
+    renderMethod()
     renderRoles()
     renderAccountButton()
     void refreshArchiveView()
@@ -108,7 +119,23 @@ function applyLanguage() {
 
 // ---------- binding guide ----------
 
-function renderPlatform() {
+function renderMethod() {
+    for (const tab of document.querySelectorAll('.method-tab')) {
+        const selected = tab.dataset.method === state.method
+        tab.setAttribute('aria-selected', String(selected))
+        tab.tabIndex = selected ? 0 : -1
+    }
+    const qr = state.method === 'qr'
+    $('method-qr').hidden = !qr
+    $('method-steps').hidden = qr
+    if (qr) return
+    const method = METHODS[state.method]
+    $('method-steps').setAttribute('aria-labelledby', `tab-${state.method}`)
+    $('step1-title').textContent = t(`${method.prefix}.title`)
+    $('step1-body').textContent = t(`${method.prefix}.body`)
+    $('step1-link').textContent = t(`${method.prefix}.button`)
+    $('step1-link').href = method.url
+    $('step3-body').textContent = t(method.bodyKey)
     const pick = $('platform-pick')
     pick.replaceChildren(...PLATFORMS.map(id => {
         const { browser, os } = platformNames(id)
@@ -120,9 +147,19 @@ function renderPlatform() {
     }))
     const detected = detectPlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints })
     $('platform-detected').textContent = t('step2.detected', platformNames(detected))
-    $('platform-instruction').textContent = t(`step2.${state.platform}`)
-    $('snippet').textContent = buildSnippet(t('console.ok'), t('console.missing'))
+    $('platform-instruction').textContent = t(`step2.${state.platform}`, { site: method.site })
+    $('snippet').textContent = state.method === 'token'
+        ? buildTokenSnippet(t('console.tokenOk'), t('console.tokenLogin'), t('console.tokenFailed'))
+        : buildSnippet(t('console.ok'), t('console.missing'))
     $('copy-status').textContent = ''
+}
+
+function setMethod(method) {
+    if (method === state.method) return
+    stopQr()
+    state.method = method
+    showError('bind-error', '')
+    renderMethod()
 }
 
 async function copySnippet() {
@@ -155,7 +192,7 @@ function showError(id, text) {
 }
 
 async function bind() {
-    if (state.busy) return
+    if (state.busy || qrPhase === 'binding') return
     // Clear the clipboard while the click still counts as a user gesture.
     navigator.clipboard?.writeText('').catch(() => {})
     const input = $('cred')
@@ -164,33 +201,176 @@ async function bind() {
     showError('bind-error', '')
     setBusy(true)
     try {
-        const client = createClient(cred)
-        const roles = await client.roles()
-        if (!roles.length) {
-            input.value = ''
-            return showError('bind-error', t('err.noRoles'))
-        }
+        await bindCred(cred)
         input.value = ''
-        state.client = client
-        state.roles = roles
-        state.uid = roles[0].uid
-        state.viewUid = state.uid
-        $('sync-status').textContent = ''
-        showError('sync-error', '')
-        await state.archive?.putRoles(roles)
-        await loadStoredRoles()
-        renderRoles()
-        renderAccountButton()
-        await refreshArchiveView()
     } catch (error) {
         if (error instanceof SklandError && error.kind === 'rejected') input.value = ''
-        showError('bind-error', errorText(error))
+        showError('bind-error', error === NO_ROLES ? t('err.noRoles') : errorText(error))
     } finally {
         setBusy(false)
     }
 }
 
+const NO_ROLES = new Error('no roles')
+
+/**
+ * Checks the Cred with Skland and makes it the bound account. Throws on failure.
+ * Returns false, changing nothing, if isCurrent() turned false while Skland answered.
+ */
+async function bindCred(cred, isCurrent = () => true) {
+    const client = createClient(cred)
+    const roles = await client.roles()
+    if (!isCurrent()) return false
+    if (!roles.length) throw NO_ROLES
+    state.client = client
+    state.roles = roles
+    state.uid = roles[0].uid
+    state.viewUid = state.uid
+    $('sync-status').textContent = ''
+    showError('sync-error', '')
+    await state.archive?.putRoles(roles)
+    await loadStoredRoles()
+    renderRoles()
+    renderAccountButton()
+    await refreshArchiveView()
+    return true
+}
+
+// ---------- QR login ----------
+
+class RelayFailure extends Error {
+    constructor(reason) {
+        super(reason)
+        this.reason = reason
+    }
+}
+
+let qrRun = 0 // bumping it ends the scan that is still running
+// 'idle', 'polling' (code shown) or 'binding' (confirmed in the app). A confirmed login
+// has used up its one-time code, so only unbind() cancels it, not closing the menu.
+let qrPhase = 'idle'
+
+/** POSTs to this site's QR relay; throws RelayFailure with the relay's reason. */
+async function relay(path, body = {}) {
+    let response
+    try {
+        response = await fetch(path, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+            credentials: 'same-origin', cache: 'no-store', redirect: 'error'
+        })
+    } catch {
+        throw new RelayFailure('network')
+    }
+    const data = await response.json().catch(() => null)
+    if (!response.ok) throw new RelayFailure(response.status === 429 ? 'busy' : String(data?.error ?? 'server'))
+    if (!data || typeof data !== 'object') throw new RelayFailure('server')
+    return data
+}
+
+function drawQr(text) {
+    const qr = encodeQr(text)
+    const side = qr.size + 8
+    const svg = document.createElementNS(SVG_NS, 'svg')
+    svg.setAttribute('viewBox', `0 0 ${side} ${side}`)
+    svg.setAttribute('role', 'img')
+    svg.setAttribute('aria-label', t('qr.imageLabel'))
+    svg.setAttribute('shape-rendering', 'crispEdges')
+    const back = document.createElementNS(SVG_NS, 'rect')
+    back.setAttribute('width', String(side))
+    back.setAttribute('height', String(side))
+    back.setAttribute('class', 'qr-light')
+    const path = document.createElementNS(SVG_NS, 'path')
+    path.setAttribute('d', qrPath(qr))
+    path.setAttribute('class', 'qr-dark')
+    svg.append(back, path)
+    $('qr-box').replaceChildren(svg)
+    $('qr-box').hidden = false
+}
+
+function clearQr() {
+    $('qr-box').replaceChildren()
+    $('qr-box').hidden = true
+}
+
+/** Ends the current scan and resets the panel; a confirmed login only if forced. */
+function stopQr({ force = false } = {}) {
+    if (qrPhase === 'binding' && !force) return
+    qrRun++
+    qrPhase = 'idle'
+    clearQr()
+    $('qr-status').textContent = ''
+    showError('qr-error', '')
+    $('qr-start').textContent = t('qr.start')
+    $('qr-start').disabled = state.busy
+}
+
+function qrErrorText(error) {
+    if (error === NO_ROLES) return t('err.noRoles')
+    if (error instanceof SklandError) return error.kind === 'rejected' ? t('err.qrRejected') : errorText(error)
+    return {
+        busy: t('err.qrBusy'),
+        network: t('err.qrNetwork'),
+        expired: t('qr.expired')
+    }[error?.reason] ?? t('err.qrFailed')
+}
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+async function startQr() {
+    if (state.busy || qrPhase !== 'idle') return
+    stopQr()
+    const run = qrRun
+    const current = () => run === qrRun
+    qrPhase = 'polling'
+    $('qr-start').disabled = true
+    $('qr-status').textContent = t('qr.loading')
+    try {
+        const { scanUrl, ticket, expiresIn } = await relay('/api/qr/start')
+        if (!current()) return
+        if (typeof scanUrl !== 'string' || !scanUrl.startsWith('hypergryph://scan_login?') || typeof ticket !== 'string') {
+            throw new RelayFailure('server')
+        }
+        drawQr(scanUrl)
+        $('qr-status').textContent = t('qr.waiting')
+        const until = Date.now() + Math.min(Number(expiresIn) || 0, 120_000)
+        let code = ''
+        while (!code) {
+            await pause(QR_POLL_MS)
+            if (!current()) return
+            if (Date.now() >= until) throw new RelayFailure('expired')
+            const result = await relay('/api/qr/check', { ticket })
+            if (!current()) return
+            if (result.status === 'scanned') $('qr-status').textContent = t('qr.scanned')
+            if (result.status === 'confirmed') code = result.code
+        }
+        qrPhase = 'binding'
+        setBusy(state.busy) // locks the paste-Cred button until this login is done
+        clearQr()
+        $('qr-status').textContent = t('qr.binding')
+        const cred = await credFromCode(code)
+        // A sync or import may have started while the code was shown: let it finish.
+        while (state.busy && current()) await pause(250)
+        if (!current()) return
+        setBusy(true)
+        try {
+            if (!await bindCred(cred, current)) return
+        } finally {
+            if (current()) setBusy(false)
+        }
+        stopQr({ force: true })
+    } catch (error) {
+        if (!current()) return
+        qrPhase = 'idle'
+        clearQr()
+        $('qr-status').textContent = ''
+        showError('qr-error', qrErrorText(error))
+        $('qr-start').textContent = t('qr.restart')
+        $('qr-start').disabled = state.busy
+    }
+}
+
 function unbind() {
+    stopQr({ force: true })
     // A sync still running sees state.client change and stops before its next request.
     state.client = null
     state.roles = []
@@ -205,7 +385,8 @@ function unbind() {
 
 function setBusy(busy) {
     state.busy = busy
-    $('bind-button').disabled = busy
+    $('bind-button').disabled = busy || qrPhase === 'binding'
+    $('qr-start').disabled = busy || qrPhase !== 'idle'
     $('sync-button').disabled = busy || !state.client || !state.uid || !state.archive
     for (const button of $('roles').querySelectorAll('button')) button.disabled = busy || button.dataset.uid === state.uid
     const noArchive = !state.archive
@@ -446,7 +627,24 @@ async function start() {
     $('theme-button').addEventListener('click', toggleTheme)
     $('platform-pick').addEventListener('change', event => {
         state.platform = event.target.value
-        renderPlatform()
+        renderMethod()
+    })
+    const tabs = [...document.querySelectorAll('.method-tab')]
+    for (const tab of tabs) {
+        tab.addEventListener('click', () => setMethod(tab.dataset.method))
+        tab.addEventListener('keydown', event => {
+            const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+            if (!step) return
+            event.preventDefault()
+            const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length]
+            setMethod(next.dataset.method)
+            next.focus()
+        })
+    }
+    $('qr-start').addEventListener('click', startQr)
+    // Closing the account menu ends a scan in progress.
+    $('account-menu').addEventListener('toggle', event => {
+        if (event.newState === 'closed') stopQr()
     })
     $('copy-snippet').addEventListener('click', copySnippet)
     $('bind-button').addEventListener('click', bind)

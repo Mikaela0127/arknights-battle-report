@@ -10,13 +10,23 @@ older ones for you.
 
 ## Privacy model
 
-- No accounts and no backend storage. The server only serves static files.
+- No accounts and no backend storage. The server serves the page and one relay for
+  QR login, and keeps nothing.
+- Three ways to bind: paste a Cred from skland.com, scan a QR code with the Skland
+  app, or run a console command on the official site (ak.hypergryph.com) that turns
+  your login there into a Cred.
+- QR login needs the relay because Hypergryph's login service answers only its own
+  sites. The relay runs the scan steps and hands the page a one-time code; the page
+  trades that code for a Cred directly with Skland, so the Cred never reaches the
+  server. The account token exists on the server only during one request, and
+  nothing is stored or logged. The other two methods do not touch the server at all.
 - Your Skland Cred stays in the page's memory (gone on reload) and is sent only to
   Skland's API, signed in the browser (Web Crypto HMAC + MD5).
 - Matches live in this browser's IndexedDB for this site's address. Export a JSON
   backup from the Data menu; import it to move to another browser or address.
 - A strict Content-Security-Policy allows scripts only from the site itself, network
-  requests only to Skland's API, and images only from Hypergryph's CDN.
+  requests only to the site itself (the QR relay) and Skland's API, and images only
+  from Hypergryph's CDN.
 
 ## Run locally
 

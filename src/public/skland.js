@@ -43,6 +43,43 @@ export async function signHeaders(token, path, query, timestamp, subtle = global
     return { ...profile, sign: md5Hex(hex), language: 'zh-hans-CN' }
 }
 
+const GRANT_CODE = /^[A-Za-z0-9_-]{8,256}$/
+
+/**
+ * Trades a one-time Hypergryph authorisation code (from QR login) for a Cred. The
+ * request goes from the browser straight to Skland, so the Cred never passes through
+ * this site's server.
+ */
+export async function credFromCode(code, { fetchImpl = globalThis.fetch.bind(globalThis), now = () => Date.now() } = {}) {
+    if (typeof code !== 'string' || !GRANT_CODE.test(code)) throw new SklandError('rejected', 'malformed code')
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+    let response
+    let body
+    try {
+        response = await fetchImpl(SKLAND_ORIGIN + '/web/v1/user/auth/generate_cred_by_code', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                platform: '3', timestamp: String(Math.floor(now() / 1000)), vName: '1.0.0'
+            },
+            body: JSON.stringify({ kind: 1, code }),
+            credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
+            signal: controller.signal
+        })
+        body = await response.json().catch(() => null)
+    } catch {
+        throw new SklandError('network')
+    } finally {
+        clearTimeout(timer)
+    }
+    const cred = body?.data?.cred
+    if (response.ok && body?.code === 0 && typeof cred === 'string' && cred && normalizeCred(cred) === cred) return cred
+    const status = Number(body?.code)
+    if (response.status === 401 || AUTH_CODES.has(status)) throw new SklandError('rejected', String(status))
+    throw new SklandError('server', `${response.status}/${status}`)
+}
+
 const looksLikeSignatureProblem = message => /sign|签名|簽名|时间|時間|timestamp/i.test(String(message ?? ''))
 
 export function createClient(cred, { fetchImpl = globalThis.fetch.bind(globalThis), now = () => Date.now(), subtle } = {}) {

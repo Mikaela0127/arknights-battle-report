@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac } from 'node:crypto'
-import { SKLAND_ORIGIN, SklandError, createClient, normalizeCred, signHeaders } from '../public/skland.js'
+import { SKLAND_ORIGIN, SklandError, createClient, credFromCode, normalizeCred, signHeaders } from '../public/skland.js'
 
 // Independent reference: md5(hex(hmac-sha256(token, path + query + timestamp + profile)))
 function expectedSign(token, path, query, timestamp) {
@@ -118,4 +118,25 @@ test('refresh failures and network errors are classified', async () => {
 
 test('createClient refuses a malformed Cred', () => {
     assert.throws(() => createClient(' spaced '), { kind: 'rejected' })
+})
+
+test('credFromCode posts the code to Skland and returns only a well-formed Cred', async () => {
+    const calls = []
+    const answer = body => async (url, options) => {
+        calls.push({ url, options })
+        return new Response(JSON.stringify(body), { status: 200 })
+    }
+    const cred = await credFromCode('grant-code-123', { fetchImpl: answer({ code: 0, data: { cred: 'abcCRED', token: 't' } }), now: () => 1765500000000 })
+    assert.equal(cred, 'abcCRED')
+    assert.equal(calls[0].url, SKLAND_ORIGIN + '/web/v1/user/auth/generate_cred_by_code')
+    assert.deepEqual(JSON.parse(calls[0].options.body), { kind: 1, code: 'grant-code-123' })
+    assert.equal(calls[0].options.headers.timestamp, '1765500000')
+    assert.equal(calls[0].options.credentials, 'omit')
+
+    await assert.rejects(credFromCode('bad code', { fetchImpl: answer({}) }), { kind: 'rejected' })
+    await assert.rejects(credFromCode(undefined, { fetchImpl: answer({}) }), { kind: 'rejected' })
+    await assert.rejects(credFromCode('grant-code-123', { fetchImpl: answer({ code: null, data: { cred: 'abc' } }) }), { kind: 'server' })
+    await assert.rejects(credFromCode('grant-code-123', { fetchImpl: answer({ code: 10002, message: 'invalid' }) }), { kind: 'rejected' })
+    await assert.rejects(credFromCode('grant-code-123', { fetchImpl: answer({ code: 0, data: { cred: 'a"b' } }) }), { kind: 'server' })
+    await assert.rejects(credFromCode('grant-code-123', { fetchImpl: async () => { throw new Error('x') } }), { kind: 'network' })
 })

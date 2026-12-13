@@ -17,7 +17,7 @@ test('serves pages with security headers and refuses other methods', async () =>
     const base = `http://127.0.0.1:${server.address().port}`
     const page = await fetch(base + '/')
     assert.equal(page.status, 200)
-    assert.match(page.headers.get('content-security-policy'), /connect-src https:\/\/zonai\.skland\.com;/)
+    assert.match(page.headers.get('content-security-policy'), /connect-src 'self' https:\/\/zonai\.skland\.com;/)
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff')
     assert.equal((await fetch(base + '/../server.js')).status, 404)
     assert.equal((await fetch(base + '/', { method: 'POST' })).status, 405)

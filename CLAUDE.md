@@ -20,13 +20,15 @@ next step: `docs/STATE.md`.
 ## Stack
 New code (decided 2026-12-12), reusing only the reference's API knowledge. Plain browser
 JS modules, no framework and no npm dependencies; Skland requests are signed in the
-browser (Web Crypto HMAC + own MD5 in `src/public/md5.js`). `src/server.js` only serves
-`src/public` with a strict CSP. Matches are kept in the browser's IndexedDB. Node 22+
+browser (Web Crypto HMAC + own MD5 in `src/public/md5.js`). `src/server.js` serves
+`src/public` with a strict CSP, plus the QR login relay (`src/qr-relay.js`, no storage
+or logs) under `/api/qr/`. Matches are kept in the browser's IndexedDB. Node 22+
 for the server and `node --test`. Runs in Docker.
 
 - `src/public/`: page (`index.html`, `app.js`), Skland client (`skland.js`), archive
   rules and storage (`archive-core.js`, `archive-db.js`), languages (`i18n.js`,
-  `strings.js`), console snippet and platform detection (`platform.js`).
+  `strings.js`), console snippets and platform detection (`platform.js`), QR encoder
+  (`qr-code.js`).
 - UI text: two independent drafts, best kept per key, then a combined review.
 
 ## Conventions
@@ -41,7 +43,8 @@ for the server and `node --test`. Runs in Docker.
 - Releases: a `v*.*.*` tag makes `.github/workflows/release.yml` test and publish the
   image to GHCR (`:version`, `:release`); the user's server pulls `:release` itself.
   The deployment is a public test since 2026-12-13 (HTTPS, no password, noindex): each
-  visitor's Cred stays in their own browser; the server only serves static files.
+  visitor's Cred stays in their own browser; the server serves static files and the
+  stateless QR relay (account tokens pass through it, Creds never do).
 
 ## Commands
 ```bash
