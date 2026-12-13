@@ -8,6 +8,7 @@ import { nameIndex } from './report-core.js'
 import { renderMatchCards, renderReport } from './report-view.js'
 import { drawShareCard } from './share-card.js'
 import { attachSlider } from './slider.js'
+import { MAX_SEALED, createVaultApi, deriveVault, formatRecoveryCode, newRecoveryCode, readRecoveryCode, seal, unseal } from './vault.js'
 
 const $ = id => document.getElementById(id)
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024
@@ -15,6 +16,9 @@ const RECENT_LIMIT = 30
 // Earlier versions remembered the report range here; it now always opens on 30 days.
 try { globalThis.localStorage?.removeItem('abr.range') } catch { /* storage blocked */ }
 const THEME_KEY = 'abr.theme'
+const PICK_KEY = 'abr.role' // the role this browser updates; a uid already in the archive
+const VAULT_KEY = 'abr.vault' // the recovery code, while backup is on in this browser
+const VAULT_AT_KEY = 'abr.vault.at' // time of the last backup
 const QR_POLL_MS = 2000
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
@@ -29,6 +33,7 @@ const state = {
     roles: [], // roles of the bound account
     uid: '', // role used for fetching
     storedRoles: [], // roles known from the archive, bound or not
+    pickedUid: '', // stored role chosen for updating: binding then fetches it at once
     viewUid: '', // role shown in the match list; '' = all
     showAll: false,
     range: 'month', // every visit opens on the last 30 days
@@ -71,17 +76,61 @@ function toggleTheme() {
 }
 
 /** Unbound: a prominent bind button. Bound: a small round badge with the role's initial. */
+const pickedRole = () => state.storedRoles.find(role => role.uid === state.pickedUid)
+
+function setPick(uid) {
+    state.pickedUid = uid
+    try {
+        if (uid) globalThis.localStorage?.setItem(PICK_KEY, uid)
+        else globalThis.localStorage?.removeItem(PICK_KEY)
+    } catch { /* not remembered */ }
+}
+
 function renderAccountButton() {
     const button = $('account-button')
     const role = state.roles.find(item => item.uid === state.uid)
     const bound = Boolean(state.client)
+    const picked = !bound && pickedRole()
+    const label = bound ? t('account.menu', { name: role?.name || role?.uid || '—' }) : picked ? t('account.update') : t('account.bind')
     button.classList.toggle('bound', bound)
-    button.textContent = bound ? Array.from(role?.name || '?')[0] : t('account.bind')
-    button.setAttribute('aria-label', bound ? t('account.menu', { name: role?.name || role?.uid || '—' }) : t('account.bind'))
-    button.title = bound ? button.getAttribute('aria-label') : ''
+    button.textContent = bound ? Array.from(role?.name || '?')[0] : label
+    button.setAttribute('aria-label', label)
+    button.title = bound ? label : ''
     $('bind').hidden = bound
     $('account').hidden = !bound
     $('account-menu').setAttribute('aria-labelledby', bound ? 'roles-heading' : 'bind-heading')
+    $('bind-heading').textContent = picked ? t('known.updateHeading') : t('bind.heading')
+    renderKnown()
+}
+
+/** Without a bound account: offer the roles already in this browser, or show the one picked. */
+function renderKnown() {
+    const picked = pickedRole()
+    const offer = !state.client && !picked && state.storedRoles.length > 0
+    $('known-accounts').hidden = !offer
+    $('update-banner').hidden = Boolean(state.client) || !picked
+    if (picked) $('update-text').textContent = t('known.updateBody', { name: picked.name || '—', uid: picked.uid })
+    if (!offer) return
+    $('known-list').replaceChildren(...state.storedRoles.map(role => {
+        const item = document.createElement('li')
+        const name = document.createElement('strong')
+        name.textContent = role.name || '—'
+        const meta = document.createElement('span')
+        meta.className = 'note'
+        meta.textContent = t('roles.uid', { uid: role.uid })
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'secondary'
+        button.textContent = t('known.pick')
+        button.addEventListener('click', () => {
+            setPick(role.uid)
+            state.viewUid = role.uid
+            renderAccountButton()
+            void refreshArchiveView()
+        })
+        item.append(name, meta, button)
+        return item
+    }))
 }
 
 function setLanguage(code) {
@@ -97,14 +146,15 @@ function applyLanguage() {
     for (const node of document.querySelectorAll('[data-i18n-placeholder]')) node.placeholder = t(node.dataset.i18nPlaceholder)
     for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel))
     // Status lines were written in the previous language; drop them.
-    for (const id of ['copy-status', 'sync-status', 'archive-status', 'token-status']) $(id).textContent = ''
-    for (const id of ['bind-error', 'sync-error', 'qr-error', 'token-error']) showError(id, '')
+    for (const id of ['copy-status', 'sync-status', 'archive-status', 'token-status', 'backup-status']) $(id).textContent = ''
+    for (const id of ['bind-error', 'sync-error', 'qr-error', 'token-error', 'backup-error']) showError(id, '')
     stopQr()
     renderLanguages()
     renderTheme()
     renderMethod()
     renderRoles()
     renderAccountButton()
+    renderBackup()
     void refreshArchiveView()
 }
 
@@ -214,18 +264,24 @@ async function bindCred(cred, isCurrent = () => true) {
     const roles = await client.roles()
     if (!isCurrent()) return false
     if (!roles.length) throw NO_ROLES
+    // Updating a stored role: use it if this login has it, then fetch at once.
+    const wanted = pickedRole()
+    const update = wanted && roles.some(role => role.uid === wanted.uid)
     state.client = client
     state.roles = roles
-    state.uid = roles[0].uid
+    state.uid = update ? wanted.uid : roles[0].uid
     state.viewUid = state.uid
     $('token-input').value = ''
-    $('sync-status').textContent = ''
+    $('sync-status').textContent = wanted && !update ? t('known.notInAccount', { name: wanted.name || wanted.uid }) : ''
     showError('sync-error', '')
+    setPick(state.uid)
     await state.archive?.putRoles(roles)
     await loadStoredRoles()
     renderRoles()
     renderAccountButton()
     await refreshArchiveView()
+    // After the caller's finally has cleared the busy flag.
+    if (update) setTimeout(() => void sync(), 0)
     return true
 }
 
@@ -429,6 +485,8 @@ function setBusy(busy) {
     $('clear-button').disabled = busy || noArchive
     $('import-file').disabled = busy || noArchive
     $('import-label').classList.toggle('disabled', busy || noArchive)
+    renderBackup()
+    if (!busy) drainBackup()
 }
 
 // ---------- roles and sync ----------
@@ -453,6 +511,7 @@ function renderRoles() {
             if (state.busy) return
             state.uid = role.uid
             state.viewUid = role.uid
+            setPick(role.uid)
             $('sync-status').textContent = ''
             showError('sync-error', '')
             renderRoles()
@@ -508,6 +567,7 @@ async function sync() {
 
         const total = await state.archive.countMatches(uid)
         if (stillBound() && state.uid === uid) $('sync-status').textContent = t('sync.done', { total, added })
+        if (added || resources.length) requestBackup()
     } catch (error) {
         if (stillBound() && state.uid === uid) {
             $('sync-status').textContent = ''
@@ -699,12 +759,14 @@ async function importArchive(event) {
         await state.archive.putRoles(roles)
         await state.archive.putResources(resources)
         $('archive-status').textContent = t('archive.imported', { added, skipped: matches.length - added })
+        requestBackup()
     } catch {
         $('archive-status').textContent = t('archive.importError')
     } finally {
         setBusy(false)
     }
     await loadStoredRoles()
+    renderAccountButton()
     await refreshArchiveView()
 }
 
@@ -714,12 +776,245 @@ async function clearArchive() {
     setBusy(true)
     try {
         await state.archive.clear()
+        setPick('')
+        // Left on, the next visit would pull everything back from the backup.
+        forgetVault()
     } finally {
         setBusy(false)
     }
     $('archive-status').textContent = ''
     await loadStoredRoles()
+    renderAccountButton()
     await refreshArchiveView()
+}
+
+// ---------- recovery-code backup ----------
+
+const vaultApi = createVaultApi()
+let vault = null // { code, id, key } while backup is on
+let pendingCode = '' // a new code shown but not yet confirmed
+let backupQueued = false // new matches arrived while the archive was busy
+// Backups take the same lock as sync, import and clear (state.busy), so a backup never
+// uploads an archive that is being cleared or written.
+
+const storage = {
+    get: key => { try { return globalThis.localStorage?.getItem(key) ?? '' } catch { return '' } },
+    set: (key, value) => { try { globalThis.localStorage?.setItem(key, value) } catch { /* not kept */ } },
+    remove: key => { try { globalThis.localStorage?.removeItem(key) } catch { /* nothing */ } }
+}
+
+async function openVault(code) {
+    const seed = await readRecoveryCode(code)
+    if (!seed) return null
+    return { code: await formatRecoveryCode(seed), ...await deriveVault(seed) }
+}
+
+function vaultErrorText(error) {
+    const kind = error?.kind
+    return t({
+        network: 'backup.err.network', busy: 'backup.err.busy', unavailable: 'backup.err.unavailable', full: 'backup.err.full',
+        size: 'backup.err.size', conflict: 'backup.err.busy', corrupt: 'backup.err.corrupt', notFound: 'backup.err.notFound',
+        format: 'backup.err.format'
+    }[kind] ?? 'backup.err.server')
+}
+
+function renderBackup() {
+    const on = Boolean(vault)
+    $('backup-off').hidden = on || Boolean(pendingCode)
+    $('backup-new').hidden = !pendingCode
+    $('backup-on').hidden = !on
+    $('backup-new-code').textContent = pendingCode
+    if (on) {
+        const at = Number(storage.get(VAULT_AT_KEY))
+        $('backup-state').textContent = at
+            ? t('backup.onSince', { time: new Date(at).toLocaleString(state.language) })
+            : t('backup.onNever')
+    }
+    const busy = state.busy || !state.archive
+    for (const id of ['backup-create', 'backup-restore-button', 'backup-confirm', 'backup-now', 'backup-delete', 'backup-forget']) {
+        $(id).disabled = busy
+    }
+}
+
+/** Asks for a quiet backup; it runs once the archive is free. */
+function requestBackup() {
+    backupQueued = true
+    drainBackup()
+}
+
+function drainBackup() {
+    if (!backupQueued || state.busy) return
+    backupQueued = false
+    if (vault && state.archive) setTimeout(() => void backupNow({ quiet: true }), 0)
+}
+
+/** Turns backup off in this browser only; the backup on the server stays. */
+function forgetVault() {
+    vault = null
+    backupQueued = false
+    storage.remove(VAULT_KEY)
+    storage.remove(VAULT_AT_KEY)
+    $('backup-shown-code').hidden = true
+    $('backup-shown-code').textContent = ''
+    renderBackup()
+}
+
+/** Adds an archive object (from a backup) to this browser's archive. */
+async function mergeBackup(data) {
+    const { roles, matches, resources } = parseArchive(data)
+    const added = await state.archive.putMatches(matches)
+    await state.archive.putRoles(roles)
+    await state.archive.putResources(resources)
+    return added
+}
+
+/**
+ * Pulls the backup, merges it into this browser, then uploads the merged archive.
+ * Another browser writing in between makes the upload fail its version check, so it
+ * starts over from the newer backup. A backup that cannot be read is never overwritten.
+ */
+async function backupNow({ quiet = false } = {}) {
+    if (!vault || !state.archive) return
+    if (state.busy) {
+        if (quiet) backupQueued = true
+        return
+    }
+    const current = vault
+    setBusy(true)
+    showError('backup-error', '')
+    if (!quiet) $('backup-status').textContent = t('backup.running')
+    let added = 0
+    try {
+        for (let attempt = 0; ; attempt++) {
+            const remote = await vaultApi.pull(current.id)
+            if (vault !== current) return
+            let etag = ''
+            if (remote) {
+                let data
+                try {
+                    data = await unseal(current, remote.bytes)
+                } catch {
+                    throw Object.assign(new Error('corrupt'), { kind: 'corrupt' })
+                }
+                added += await mergeBackup(data)
+                etag = remote.etag
+            }
+            const local = buildExport(await state.archive.dump(), Date.now())
+            let sealed = await seal(current, local)
+            // Game metadata can be fetched again; matches cannot. Drop it before failing.
+            if (sealed.length > MAX_SEALED) sealed = await seal(current, { ...local, resources: [] })
+            if (sealed.length > MAX_SEALED) throw Object.assign(new Error('size'), { kind: 'size' })
+            try {
+                await vaultApi.push(current.id, sealed, etag)
+                break
+            } catch (error) {
+                if (error?.kind !== 'conflict' || attempt >= 2) throw error
+            }
+        }
+        storage.set(VAULT_AT_KEY, String(Date.now()))
+        // A quiet run with nothing new leaves the line as it is (it may hold a restore result).
+        if (added) $('backup-status').textContent = t('backup.doneAdded', { added })
+        else if (!quiet) $('backup-status').textContent = t('backup.done')
+    } catch (error) {
+        $('backup-status').textContent = ''
+        showError('backup-error', vaultErrorText(error))
+    } finally {
+        setBusy(false)
+        if (added) {
+            await loadStoredRoles()
+            renderAccountButton()
+            await refreshArchiveView()
+        }
+    }
+}
+
+async function createBackup() {
+    $('backup-status').textContent = ''
+    showError('backup-error', '')
+    try {
+        pendingCode = await newRecoveryCode()
+    } catch {
+        showError('backup-error', t('backup.err.unavailable')) // no Web Crypto (not a secure context)
+    }
+    renderBackup()
+}
+
+async function confirmBackup() {
+    if (!pendingCode || state.busy) return
+    const code = pendingCode
+    pendingCode = '' // taken at once, so a second click does nothing
+    setBusy(true)
+    try {
+        vault = await openVault(code)
+        storage.set(VAULT_KEY, vault.code)
+        storage.remove(VAULT_AT_KEY)
+    } catch {
+        showError('backup-error', t('backup.err.unavailable'))
+    } finally {
+        setBusy(false)
+    }
+    await backupNow()
+}
+
+async function restoreBackup() {
+    if (state.busy || !state.archive) return
+    setBusy(true) // before the first await, so a second click does nothing
+    showError('backup-error', '')
+    $('backup-status').textContent = t('backup.restoring')
+    try {
+        const opened = await openVault($('backup-code-input').value)
+            .catch(() => { throw Object.assign(new Error('crypto'), { kind: 'unavailable' }) })
+        if (!opened) throw Object.assign(new Error('format'), { kind: 'format' })
+        const remote = await vaultApi.pull(opened.id)
+        if (!remote) throw Object.assign(new Error('none'), { kind: 'notFound' })
+        let data
+        try {
+            data = await unseal(opened, remote.bytes)
+        } catch {
+            throw Object.assign(new Error('corrupt'), { kind: 'corrupt' })
+        }
+        const added = await mergeBackup(data)
+        vault = opened
+        storage.set(VAULT_KEY, opened.code)
+        storage.set(VAULT_AT_KEY, String(Date.now()))
+        $('backup-code-input').value = ''
+        $('backup-restore').hidden = true
+        $('backup-status').textContent = t('backup.restored', { added })
+    } catch (error) {
+        $('backup-status').textContent = ''
+        showError('backup-error', vaultErrorText(error))
+    } finally {
+        setBusy(false)
+    }
+    await loadStoredRoles()
+    renderAccountButton()
+    await refreshArchiveView()
+    // Anything only this browser had goes into the backup too.
+    if (vault) await backupNow({ quiet: true })
+}
+
+async function deleteBackup() {
+    if (!vault || state.busy) return
+    if (!confirm(t('backup.deleteConfirm'))) return
+    setBusy(true)
+    try {
+        await vaultApi.remove(vault.id)
+        forgetVault()
+        $('backup-status').textContent = t('backup.deleted')
+        showError('backup-error', '')
+    } catch (error) {
+        showError('backup-error', vaultErrorText(error))
+    } finally {
+        setBusy(false)
+    }
+}
+
+function forgetBackup() {
+    if (!vault || state.busy) return
+    if (!confirm(t('backup.forgetConfirm'))) return
+    forgetVault()
+    $('backup-status').textContent = t('backup.forgotten')
+    showError('backup-error', '')
 }
 
 // ---------- start ----------
@@ -785,13 +1080,54 @@ async function start() {
         state.showAll = true
         void refreshArchiveView()
     })
+    $('backup-create').addEventListener('click', () => void createBackup())
+    $('backup-copy').addEventListener('click', () => {
+        navigator.clipboard?.writeText(pendingCode).then(() => { $('backup-status').textContent = t('backup.copied') }, () => {})
+    })
+    $('backup-confirm').addEventListener('click', () => void confirmBackup())
+    $('backup-cancel').addEventListener('click', () => {
+        pendingCode = ''
+        renderBackup()
+    })
+    $('backup-restore-open').addEventListener('click', () => {
+        $('backup-restore').hidden = !$('backup-restore').hidden
+        if (!$('backup-restore').hidden) $('backup-code-input').focus()
+    })
+    $('backup-restore-button').addEventListener('click', () => void restoreBackup())
+    $('backup-code-input').addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault()
+            void restoreBackup()
+        }
+    })
+    $('backup-now').addEventListener('click', () => void backupNow())
+    $('backup-show').addEventListener('click', () => {
+        const shown = $('backup-shown-code')
+        shown.textContent = vault?.code ?? ''
+        shown.hidden = !shown.hidden
+    })
+    $('backup-delete').addEventListener('click', () => void deleteBackup())
+    $('backup-forget').addEventListener('click', forgetBackup)
+    $('update-other').addEventListener('click', () => {
+        setPick('')
+        renderAccountButton()
+    })
     try {
         state.archive = await openArchive()
         await loadStoredRoles()
+        let saved = ''
+        try { saved = globalThis.localStorage?.getItem(PICK_KEY) ?? '' } catch { /* none */ }
+        if (state.storedRoles.some(role => role.uid === saved)) {
+            state.pickedUid = saved
+            state.viewUid = saved
+        }
     } catch {
         state.archive = null
     }
+    vault = await openVault(storage.get(VAULT_KEY)).catch(() => null)
     applyLanguage()
+    // Matches saved from another device arrive on open.
+    if (vault) void backupNow({ quiet: true })
 }
 
 void start()

@@ -210,6 +210,19 @@ footer { max-width: 1040px; margin: 0 auto 32px; padding: 0 16px; color: var(--m
 .how summary { cursor: pointer; color: var(--muted); width: fit-content; border-bottom: 1px dashed color-mix(in srgb, var(--muted) 60%, transparent); }
 .how ul { margin: 6px 0 0; padding-left: 1.2em; color: var(--muted); }
 .note.warn { color: var(--danger); }
+/* Data menu: the backup section sits under the archive one. */
+#backup { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.recovery-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; font-weight: 600;
+    letter-spacing: 0.06em; text-align: center; word-break: normal; overflow-wrap: anywhere; user-select: all;
+}
+.warn-box { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--loss-band); color: var(--loss); font-size: 0.9rem; }
+#backup-code-input { flex: 1 1 280px; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 7px 12px;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--raised); color: var(--text); text-transform: uppercase; }
+/* Bind panel: roles already in this browser, and the update banner. */
+#known-accounts { margin: 8px 0 4px; }
+.update-banner { margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
+.update-banner p { margin: 0 0 8px; }
 .radar-wrap { display: flex; justify-content: center; }
 .radar-chart { width: 100%; max-width: 340px; height: auto; overflow: visible; }
 .radar-ring { fill: none; stroke: var(--line); }

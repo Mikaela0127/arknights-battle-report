@@ -23,6 +23,11 @@
         "--rm",
         "--name",
         "battle-report-dev",
+        "--read-only",
+        "-e",
+        "VAULT_DIR=/data/vaults",
+        "-v",
+        "battle-report-dev-data:/data",
         "-p",
         "127.0.0.1:3001:3001",
         "arknights-battle-report:dev"

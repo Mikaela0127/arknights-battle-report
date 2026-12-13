@@ -40,12 +40,59 @@
             </div>
             <p class="status" id="archive-status" role="status"></p>
         </section>
+    <section id="backup">
+            <h2 data-i18n="backup.heading"></h2>
+            <p class="note" data-i18n="backup.body"></p>
+            <div id="backup-off">
+                <div class="row">
+                    <button type="button" id="backup-create" data-i18n="backup.create"></button>
+                    <button type="button" class="secondary" id="backup-restore-open" data-i18n="backup.restoreOpen"></button>
+                </div>
+                <div id="backup-restore" hidden>
+                    <label for="backup-code-input" data-i18n="backup.codeLabel"></label>
+                    <div class="row">
+                        <input id="backup-code-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" data-1p-ignore data-lpignore="true" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
+                        <button type="button" id="backup-restore-button" data-i18n="backup.restore"></button>
+                    </div>
+                </div>
+            </div>
+            <div id="backup-new" hidden>
+                <p class="warn-box" data-i18n="backup.saveWarning"></p>
+                <pre class="code recovery-code" id="backup-new-code"></pre>
+                <div class="row">
+                    <button type="button" class="secondary" id="backup-copy" data-i18n="backup.copy"></button>
+                    <button type="button" id="backup-confirm" data-i18n="backup.confirm"></button>
+                    <button type="button" class="secondary" id="backup-cancel" data-i18n="backup.cancel"></button>
+                </div>
+            </div>
+            <div id="backup-on" hidden>
+                <p id="backup-state"></p>
+                <div class="row">
+                    <button type="button" id="backup-now" data-i18n="backup.now"></button>
+                    <button type="button" class="secondary" id="backup-show" data-i18n="backup.show"></button>
+                    <button type="button" class="secondary" id="backup-forget" data-i18n="backup.forget"></button>
+                    <button type="button" class="danger" id="backup-delete" data-i18n="backup.delete"></button>
+                </div>
+                <pre class="code recovery-code" id="backup-shown-code" hidden></pre>
+            </div>
+            <p class="status" id="backup-status" role="status"></p>
+            <p class="error" id="backup-error" role="alert" hidden></p>
+        </section>
 </div>
 
 <div id="account-menu" class="menu menu-right" popover aria-labelledby="bind-heading">
     <button type="button" class="menu-close ghost" popovertarget="account-menu" popovertargetaction="hide" data-i18n-label="menu.close">×</button>
     <section id="bind">
-            <h2 id="bind-heading" data-i18n="bind.heading"></h2>
+            <h2 id="bind-heading"></h2>
+            <div id="known-accounts" hidden>
+                <p data-i18n="known.body"></p>
+                <ul class="roles" id="known-list"></ul>
+                <p class="note" data-i18n="known.or"></p>
+            </div>
+            <div id="update-banner" class="update-banner" hidden>
+                <p id="update-text"></p>
+                <button type="button" class="secondary" id="update-other" data-i18n="known.other"></button>
+            </div>
             <p data-i18n="bind.intro"></p>
             <p class="note" data-i18n="bind.privacy"></p>
 

@@ -4,8 +4,11 @@ LABEL org.opencontainers.image.source="https://github.com/Mikaela0127/arknights-
       org.opencontainers.image.description="Battle reports from your own Arknights Stronghold Protocol matches" \
       org.opencontainers.image.licenses="MIT"
 WORKDIR /app
-COPY package.json server.js qr-relay.js ./
+COPY package.json server.js qr-relay.js vault-store.js ./
 COPY public ./public
+# Mount point for recovery-code backups. Owned by node, so a new named volume mounted here
+# starts writable for it; the rest of the filesystem can stay read-only.
+RUN mkdir /data && chown node:node /data && chmod 700 /data
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001
 USER node
 EXPOSE 3001

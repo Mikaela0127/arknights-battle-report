@@ -10,8 +10,9 @@ older ones for you.
 
 ## Privacy model
 
-- No accounts and no backend storage. The server serves the page and a login relay;
-  the relay stores and logs nothing.
+- No accounts. The server serves the page and a login relay, which stores and logs
+  nothing. The only thing it stores is an opt-in recovery-code backup, and only as
+  ciphertext (see below).
 - Three ways to bind: paste a Cred from skland.com (computer), scan a QR code with
   the Skland app (computer and phone), or copy the account token shown at
   web-api.hypergryph.com/account/info/hg after logging in to the official site (works
@@ -25,6 +26,15 @@ older ones for you.
   Skland's API, signed in the browser (Web Crypto HMAC + MD5).
 - Matches live in this browser's IndexedDB for this site's address. Export a JSON
   backup from the Data menu; import it to move to another browser or address.
+- Optional recovery-code backup (Data menu):
+  - The browser makes a 28-character code: 120 random bits plus a check.
+  - From the code it derives a vault id and an AES-256-GCM key (HKDF-SHA-256).
+  - It encrypts the gzipped archive and stores the ciphertext on the server under the
+    id. The server keeps only a hash of the id, so its files alone cannot be used to
+    fetch a backup.
+  - Entering the code on another device restores and merges everything.
+  - The server cannot read a backup or recover a lost code.
+  - Backups unused for 180 days are deleted.
 - A strict Content-Security-Policy allows scripts only from the site itself, network
   requests only to the site itself (the login relay) and Skland's API, and images only
   from the site itself and Hypergryph's CDN.

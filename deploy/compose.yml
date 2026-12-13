@@ -9,7 +9,15 @@ services:
     ports:
       - "127.0.0.1:3001:3001" # only the reverse proxy on this host reaches it
     read_only: true
+    # Recovery-code backups (ciphertext only). Leave both lines out to run without them.
+    environment:
+      VAULT_DIR: /data/vaults
+    volumes:
+      - backups:/data
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
     pids_limit: 64
+
+volumes:
+  backups:
