@@ -184,7 +184,7 @@ reversible pseudonym, not anonymisation.
 **繁體中文**
 
 > **幫忙改進雷達與風格判定？**
-> 目前的判定標準只建立在一位玩家的對局上。若你同意，瀏覽器會把對局整理成匿名統計摘要（例如各難度比例、每回合用時與擊殺的分布），上傳到位於德國的伺服器（最多保存 180 天），之後同步新對局時每週最多更新一次。
+> 目前的判定標準只建立在一位玩家的對局上。若你同意，瀏覽器會把對局整理成匿名統計摘要（例如各難度比例、每回合用時與擊殺的分布），上傳到位於德國的伺服器（180 天內未更新即刪除），之後同步新對局時每週最多更新一次。
 > 摘要不會包含遊戲 UID、暱稱、登入憑證、幹員與策略名稱、對局時間或隊友的資料。
 > 不論選哪一個都會繼續匯入對局，所有功能照常使用；之後可隨時在這個瀏覽器的「資料管理」更改，並刪除已上傳的摘要。
 > 查看實際上傳內容 · 隱私說明　［不分享］［同意分享］
@@ -192,7 +192,7 @@ reversible pseudonym, not anonymisation.
 **English**
 
 > **Help improve the radar and play-style results?**
-> The current thresholds are calibrated on just one player's matches. If you agree, your browser turns your matches into an anonymous summary (such as difficulty ratios and how round times and kills are spread), uploads it to a server in Germany (kept for at most 180 days), and updates it at most weekly as you sync new matches.
+> The current thresholds are calibrated on just one player's matches. If you agree, your browser turns your matches into an anonymous summary (such as difficulty ratios and how round times and kills are spread), uploads it to a server in Germany (deleted within 180 days if not updated), and updates it at most weekly as you sync new matches.
 > The summary never includes your game UID, nickname, login credentials, operator or strategy names, match times, or teammates' data.
 > Either choice continues the import and everything works the same. You can change this and delete your summary from this browser at any time under Data.
 > See exactly what is sent · Privacy notice　[Don't share] [Agree to share]
