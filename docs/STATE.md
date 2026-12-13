@@ -11,14 +11,12 @@
 
 ## Next step
 - Published (public repo, tag ruleset); `v0.1.0` released, image public and signed.
-- Deploying to the user's VPS (public test, no password). DNS and target folder done;
-  read-only probes logged (server facts only in the user's local server-ops log).
-  `deploy/update.sh` reviewed (three rounds) and tested in `docker:cli`. Next: push,
-  copy `deploy/` files plus the server-only override to the target folder, run
-  `update.sh` once, append the Caddy site (backup, validate, reload), then the user
-  installs the systemd units with sudo.
-- Activity redesign committed (9c56bb3); its `grid.*` strings still need the text
-  review.
+- Deployed v0.2.0 to the user's VPS as a public test (HTTPS, no password, noindex):
+  container healthy, signature verified, Caddy site live. Server facts are only in the
+  user's local server-ops log. Waiting on the user: install the systemd units with sudo
+  (files already in the app folder's `systemd/`), then bind a Cred on the live site.
+- Then: check the first timer run (`systemctl status battle-report-update.service`),
+  and run the text review of the activity `grid.*` strings.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
@@ -31,6 +29,8 @@
 - Later: game names in 繁中/English/日本語 (ja difficulty names unverified); R6 share image.
 
 ## Last verified
+- 2026-12-13: live site 200 over HTTPS with CSP/HSTS/noindex headers; Skland preflight
+  allows any origin; `update.sh` first deploy healthy on the server.
 - 2026-12-13: `(cd src && npm test)` 45/45; activity views checked at 127.0.0.1:3001
   with synthetic data (week, 30 days, season; light and dark; hover tooltips).
 - 2026-12-12: `deploy/update.sh` run locally against the v0.1.0 release (verify,
