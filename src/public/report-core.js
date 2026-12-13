@@ -394,19 +394,27 @@ export function mostUsed(matches, limit = 5) {
 
 // ---------- activity grid ----------
 
-/**
- * Day cells from the Monday on or before `from` to `to`, as columns of 7. Days before
- * `firstStored` (the earliest stored match of any range) are marked noData.
- */
-export function dayGrid(matches, { from, to }, firstStored) {
-    const perDay = new Map()
+/** Per local day: matches, wins, and play seconds over the matches with a duration. */
+function perDay(matches) {
+    const days = new Map()
     for (const match of matches) {
         const key = dayKey(match.end)
-        const entry = perDay.get(key) ?? { n: 0, wins: 0 }
+        const entry = days.get(key) ?? { n: 0, wins: 0, seconds: 0, timed: 0 }
         entry.n++
         if (match.won) entry.wins++
-        perDay.set(key, entry)
+        if (match.duration !== null) { entry.seconds += match.duration; entry.timed++ }
+        days.set(key, entry)
     }
+    return days
+}
+const EMPTY_DAY = Object.freeze({ n: 0, wins: 0, seconds: 0, timed: 0 })
+
+/**
+ * Day cells from the Monday on or before `from` to `to`, in order (weeks of 7). Days
+ * before `firstStored` (the earliest stored match of any range) are marked noData.
+ */
+export function dayGrid(matches, { from, to }, firstStored) {
+    const counts = perDay(matches)
     const start = new Date(startOfDay(from))
     start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
     const firstDay = firstStored === null ? null : startOfDay(firstStored)
@@ -418,26 +426,23 @@ export function dayGrid(matches, { from, to }, firstStored) {
             day: ms, key,
             inRange: ms >= startOfDay(from),
             noData: firstDay === null || ms < firstDay,
-            ...(perDay.get(key) ?? { n: 0, wins: 0 })
+            ...(counts.get(key) ?? EMPTY_DAY)
         })
     }
     return days
 }
 
-/** Week view: 7 days × 24 hours, oldest day first. */
-export function hourGrid(matches, { to }) {
-    const rows = []
+/** Week view: the 7 days ending at `to`, oldest first. */
+export function weekDays(matches, { to }) {
+    const counts = perDay(matches)
+    const days = []
     for (let back = 6; back >= 0; back--) {
         const date = new Date(to)
         date.setDate(date.getDate() - back)
-        rows.push({ day: date.getTime(), hours: Array(24).fill(0) })
+        const key = dayKey(date.getTime())
+        days.push({ day: startOfDay(date.getTime()), key, ...(counts.get(key) ?? EMPTY_DAY) })
     }
-    for (const match of matches) {
-        const time = match.start ?? match.end
-        const row = rows.find(r => dayKey(r.day) === dayKey(time))
-        if (row) row.hours[new Date(time).getHours()]++
-    }
-    return rows
+    return days
 }
 
 /** Shade 0–4 relative to the busiest cell (at least 4), GitHub style. */

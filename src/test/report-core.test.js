@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    dayGrid, grade, highlights, hourGrid, longestStreak, mostUsed, nameIndex, radar, readMatch, scale,
-    selectRange, shade, summary, traits
+    dayGrid, grade, highlights, longestStreak, mostUsed, nameIndex, radar, readMatch, scale,
+    selectRange, shade, summary, traits, weekDays
 } from '../public/report-core.js'
 
 const HOUR = 3_600_000
@@ -112,9 +112,13 @@ test('day grid starts on a Monday, marks days before the first stored match', ()
     assert.equal(days.at(-1).key, '2026-12-12')
     assert.ok(days.filter(day => day.noData).length > 0)
     assert.equal(days.at(-1).n, 1)
-    const rows = hourGrid(range.matches, range)
-    assert.equal(rows.length, 7)
-    assert.equal(rows.reduce((sum, row) => sum + row.hours.reduce((a, b) => a + b, 0), 0), 2)
+    assert.ok(days.every(day => 'seconds' in day && 'timed' in day))
+    const week = weekDays(range.matches, range)
+    assert.equal(week.length, 7)
+    assert.equal(week.at(-1).key, '2026-12-12')
+    assert.equal(week.reduce((sum, day) => sum + day.n, 0), 2)
+    assert.equal(week.at(-1).seconds, 1200)
+    assert.equal(week.at(-1).timed, 1)
     assert.equal(shade(0, 5), 0)
     assert.equal(shade(5, 5), 4)
 })

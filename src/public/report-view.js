@@ -1,7 +1,8 @@
-// Draws the home-page report from report-core.js figures. DOM only; no inline styles
-// (the CSP allows none), SVG presentation comes from classes in styles.css.
+// Draws the home-page report from report-core.js figures. DOM only; no style attributes
+// in markup (the CSP allows none): presentation comes from classes in styles.css, and the
+// few sizes known only at run time are set through the CSSOM.
 import {
-    AXES, RANGES, allianceTier, calibration, dayGrid, grade, highlights, hourGrid, hqReason, mostUsed, radar, rated, readMatch, selectRange, shade,
+    AXES, RANGES, allianceTier, calibration, dayGrid, grade, highlights, hqReason, mostUsed, radar, rated, readMatch, selectRange, shade, weekDays,
     summary, traits
 } from './report-core.js'
 
@@ -140,16 +141,25 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
                 used.operators.length && used.squads < matches.length
                     ? t('most.squadCoverage', { n: integer.format(used.squads), m: integer.format(matches.length) }) : null, names.icons?.operators)))
 
-    // ----- activity grid -----
-    const grid = range === 'week'
-        ? hourCells(hourGrid(matches, selection), t, language, integer)
-        : dayCells(dayGrid(gridMatches(all, selection), selection, firstStored), t, longDate, integer)
-    const activity = el('div', 'report-block activity',
-        el('h3', '', t('grid.heading')),
-        grid,
-        el('p', 'legend note', t('grid.less'), ...[0, 1, 2, 3, 4].map(level => hidden(el('span', `cell level-${level}`))), t('grid.more')))
+    // ----- activity -----
+    const tipLines = day => [
+        longDate.format(day.day),
+        day.noData && !day.n ? t('grid.noData') : !day.n ? t('grid.tipNone') : t('grid.tipGames', { n: integer.format(day.n), wins: integer.format(day.wins) }),
+        day.n ? (day.timed ? t('grid.tipTime', { time: duration(day.seconds) }) : t('grid.tipNoTime')) : null
+    ].filter(Boolean)
+    const activity = el('div', 'report-block activity', el('h3', '', t('grid.heading')))
+    if (range === 'week') {
+        activity.append(weekBars(weekDays(matches, selection), t, language, integer, tipLines),
+            el('p', 'legend note', hidden(el('span', 'swatch won')), t('grid.legendWins'), hidden(el('span', 'swatch other')), t('grid.legendOther')))
+    } else {
+        const layout = range === 'month' ? 'calendar' : 'weeks'
+        activity.append(dayCells(dayGrid(gridMatches(all, selection), selection, firstStored), layout, t, language, integer, tipLines),
+            el('p', 'legend note', t('grid.less'), ...[0, 1, 2, 3, 4].map(level => hidden(el('span', `cell level-${level}`))), t('grid.more')))
+    }
+    activity.append(hidden(el('div', 'chart-tip')))
+    hoverTips(activity)
 
-    root.replaceChildren(head, el('div', 'report-top', evaluation, radarBlock), tiles, most, activity, calibrationBlock(all, resources, t, stored))
+    root.replaceChildren(head, el('div', 'report-top', evaluation, radarBlock), tiles, activity, most, calibrationBlock(all, resources, t, stored))
 }
 
 /** Field names (never values) of the stored records and their alliance and squad entries. */
@@ -241,50 +251,107 @@ function radarChart(axes, t) {
     return el('div', 'radar-wrap', chart)
 }
 
-function dayCells(days, t, longDate, integer) {
+const gridSummary = (days, t, integer) => t('grid.summary', {
+    days: integer.format(days.filter(day => day.n > 0).length),
+    n: integer.format(days.reduce((sum, day) => sum + day.n, 0))
+})
+
+/** Stores a tooltip's lines on a chart part; hoverTips shows them. */
+function tip(node, lines) {
+    node.dataset.tip = lines.join('\n')
+    return node
+}
+
+/**
+ * Day cells. `weeks`: GitHub-style columns of 7 that grow to fill the width; `calendar`:
+ * rows of 7 under weekday names, large enough for the day number.
+ */
+function dayCells(days, layout, t, language, integer, tipLines) {
     const shown = days.filter(day => day.inRange)
     const max = shown.reduce((most, day) => Math.max(most, day.n), 0)
-    const grid = el('div', 'day-grid')
+    const grid = el('div', `day-grid ${layout}`)
     // One summary for screen readers; the cells are visual (tooltips on hover).
     grid.setAttribute('role', 'img')
-    grid.setAttribute('aria-label', t('grid.summary', {
-        days: integer.format(shown.filter(day => day.n > 0).length),
-        n: integer.format(shown.reduce((sum, day) => sum + day.n, 0))
-    }))
+    grid.setAttribute('aria-label', gridSummary(shown, t, integer))
+    if (layout === 'calendar') {
+        const weekday = new Intl.DateTimeFormat(language, { weekday: 'narrow' })
+        // 2024-01-01 was a Monday; the grid starts on Mondays.
+        for (let i = 0; i < 7; i++) grid.append(hidden(el('span', 'weekday note', weekday.format(new Date(2024, 0, 1 + i)))))
+    } else {
+        grid.style.setProperty('--cols', String(Math.max(1, Math.ceil(days.length / 7))))
+    }
     for (const day of days) {
-        const level = day.noData ? 'nodata' : `level-${shade(day.n, max)}`
-        const cell = el('span', `cell ${level}${day.inRange ? '' : ' outside'}`)
-        cell.title = day.noData && !day.n
-            ? `${longDate.format(day.day)}: ${t('grid.noData')}`
-            : t('grid.cell', { date: longDate.format(day.day), n: integer.format(day.n), wins: integer.format(day.wins) })
-        grid.append(hidden(cell))
+        const level = day.noData && !day.n ? 'nodata' : `level-${shade(day.n, max)}`
+        const cell = el('span', `cell ${level}${day.inRange ? '' : ' outside'}`,
+            layout === 'calendar' ? el('span', 'day-num', String(new Date(day.day).getDate())) : null)
+        grid.append(hidden(day.inRange ? tip(cell, tipLines(day)) : cell))
     }
     return el('div', 'grid-scroll', grid)
 }
 
-function hourCells(rows, t, language, integer) {
-    const dayName = new Intl.DateTimeFormat(language, { weekday: 'short', month: 'numeric', day: 'numeric' })
-    const hourName = new Intl.DateTimeFormat(language, { hour: 'numeric' })
-    const max = rows.reduce((most, row) => Math.max(most, ...row.hours), 0)
-    const grid = el('div', 'hour-grid')
-    grid.setAttribute('role', 'img')
-    grid.setAttribute('aria-label', t('grid.summary', {
-        days: integer.format(rows.filter(row => row.hours.some(n => n > 0)).length),
-        n: integer.format(rows.reduce((sum, row) => sum + row.hours.reduce((a, b) => a + b, 0), 0))
-    }))
-    grid.append(hidden(el('span', '')))
-    for (let hour = 0; hour < 24; hour++) {
-        grid.append(hidden(el('span', 'hour-label note', hour % 6 === 0 ? hourName.format(new Date(2000, 0, 1, hour)) : '')))
+/** Week view: one bar per day, height by matches, wins stacked at the bottom. */
+function weekBars(days, t, language, integer, tipLines) {
+    const max = Math.max(1, ...days.map(day => day.n))
+    const weekday = new Intl.DateTimeFormat(language, { weekday: 'short' })
+    const date = new Intl.DateTimeFormat(language, { month: 'numeric', day: 'numeric' })
+    const chart = el('div', 'week-bars')
+    chart.setAttribute('role', 'img')
+    chart.setAttribute('aria-label', gridSummary(days, t, integer))
+    for (const day of days) {
+        const won = el('span', 'bar-won')
+        const bar = el('span', `bar${day.n ? '' : ' empty'}`, won)
+        if (day.n) {
+            bar.style.height = `${(100 * day.n / max).toFixed(1)}%`
+            won.style.height = `${(100 * day.wins / day.n).toFixed(1)}%`
+        }
+        chart.append(hidden(tip(el('div', 'bar-col',
+            el('span', 'bar-count note', day.n ? integer.format(day.n) : ''),
+            el('span', 'bar-track', bar),
+            el('span', 'bar-label note', weekday.format(day.day)),
+            el('span', 'bar-date note', date.format(day.day))), tipLines(day))))
     }
-    for (const row of rows) {
-        grid.append(hidden(el('span', 'hour-day note', dayName.format(row.day))))
-        row.hours.forEach((n, hour) => {
-            const cell = el('span', `cell level-${shade(n, max)}`)
-            cell.title = t('grid.hourCell', { date: dayName.format(row.day), hour: hourName.format(new Date(2000, 0, 1, hour)), n: integer.format(n) })
-            grid.append(hidden(cell))
-        })
+    return chart
+}
+
+// The current activity block's "tap elsewhere hides the tooltip" handler: one document
+// listener for the page, not one per render.
+let outsideTap = null
+globalThis.document?.addEventListener('pointerdown', event => outsideTap?.(event))
+
+/**
+ * One tooltip per block for the hovered (or tapped) part that has data-tip: above it,
+ * or below when there is no room. A tap keeps it until the next tap elsewhere.
+ */
+function hoverTips(block) {
+    const box = block.querySelector('.chart-tip')
+    let active = null
+    const hide = () => {
+        active?.classList.remove('active')
+        active = null
+        box.classList.remove('shown')
     }
-    return el('div', 'grid-scroll', grid)
+    const show = event => {
+        const target = event.target.closest?.('[data-tip]')
+        if (!target || !block.contains(target)) return hide()
+        if (target === active) return
+        active?.classList.remove('active')
+        active = target
+        target.classList.add('active')
+        box.replaceChildren(...target.dataset.tip.split('\n').map((line, i) => el(i ? 'span' : 'strong', '', line)))
+        box.classList.add('shown')
+        const area = block.getBoundingClientRect()
+        // Bars: above the bar itself, not the whole column.
+        const rect = (target.querySelector('.bar') ?? target).getBoundingClientRect()
+        const width = box.offsetWidth
+        box.style.left = `${Math.max(0, Math.min(rect.left + rect.width / 2 - area.left - width / 2, area.width - width))}px`
+        const above = rect.top - area.top - box.offsetHeight - 8
+        box.style.top = `${above >= 0 ? above : rect.bottom - area.top + 8}px`
+    }
+    block.addEventListener('pointerover', show)
+    block.addEventListener('pointerdown', show)
+    block.addEventListener('pointerleave', event => { if (event.pointerType !== 'touch') hide() })
+    block.querySelector('.grid-scroll')?.addEventListener('scroll', hide, { passive: true })
+    outsideTap = event => { if (!block.contains(event.target)) hide() }
 }
 
 /**
