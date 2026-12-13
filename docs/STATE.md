@@ -16,8 +16,6 @@
 ## Next step
 - Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8):
   read the calibration file, recompute anchors every 3 players until 30.
-- Ten merged, clean agent worktrees `.claude/worktrees/wf_9fe07f04-fed-*` and their
-  `worktree-*` branches remain; remove them only with the owner's go-ahead.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
