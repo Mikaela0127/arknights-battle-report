@@ -1,169 +1,230 @@
-<!-- Draft 1 of 2 (2026-12-13). The second, independent draft and the combined review are pending. -->
-# Accounts, server storage and calibration data: proposal
+# Accounts, server storage and calibration data
 
-## 1. What the request is really for
+Status: proposal, 2026-12-13. Merged from two independent drafts written from
+`docs/accounts-and-data-brief.md`; awaiting a combined review and the owner's
+decisions (section 8). Nothing here is built yet.
 
-Two different needs hide behind "accounts and storage":
+## 1. Two needs, opposite privacy requirements
 
-| Need | Who benefits | Needs identity? | Needs server storage? |
+| Need | Who benefits | Needs identity? | Server holds |
 |---|---|---|---|
-| A. Better radar anchors and style thresholds | every player (better reports) | no | yes, but only aggregates |
-| B. History that survives a browser wipe or follows the player to another device | the player | some way to find "my" data again | yes, the full records |
+| A. Better radar anchors and play-style thresholds | every player | no | coarse per-player aggregates |
+| B. History that survives a browser wipe or follows the player to another device | the player | a way to find "my" data again | the full records |
 
-A is the reason the owner wants data now: the anchors rest on one player's ~100 matches.
-B is a convenience that JSON export and import already cover by hand. They should be
-designed separately, because A can be nearly anonymous, while B holds the most sensitive
-thing the tool touches: a full play history tied to a game account.
+- **Need A** is urgent: the anchors rest on one player's ~100 matches.
+- **Need B** is a convenience. JSON export and import already cover it by hand.
+- **Why they are designed separately:** A can be close to anonymous, while B holds the
+  most sensitive thing the tool touches, a full play history tied to a game account.
 
-**Recommendation:** build A now, with no account system. Postpone B. If B is wanted
-later, use end-to-end encrypted sync with a recovery code, not accounts with passwords.
+**Recommendation:** no account system. Build A now as an opt-in upload of coarsened
+per-player aggregates. For B, first improve local persistence. Add end-to-end encrypted
+sync with a recovery code only if players ask for cross-device history.
 
 ## 2. Options compared
 
-| Option | What the server holds | What a breach exposes | Burden for one maintainer |
+| Option | Meets | Burden for one maintainer | What a breach exposes |
 |---|---|---|---|
-| 0. Nothing (today) | nothing | nothing | none |
-| 1. Anonymous opt-in contribution | per-player aggregate figures under a random id | coarse statistics, no game identity | low: one endpoint, one append-only file |
-| 2. Identity from the game account (log in by proving the uid) | records keyed by uid | play histories tied to real game accounts | high: the server must check a Skland Cred or token, which breaks today's promise that the Cred never reaches the server |
-| 3. The tool's own accounts (email or password) | emails, password hashes, records | all of that, plus password reuse | highest: sign-up, reset mail, lockout, abuse handling |
-| 4. End-to-end encrypted sync | encrypted blobs under a random id | ciphertext only (metadata: size and timing) | medium: a key-handling UX, and a lost code means lost data |
+| 0. Nothing (today) | neither | none | nothing |
+| 1. Opt-in aggregate upload, no accounts | A | low: two endpoints, one small data file | coarse statistics under random slot ids; no game identity |
+| 2. Identity from the game account | A, B | high and brittle | play histories and schedules tied to game uids |
+| 3. The tool's own accounts | A, B | prohibitive | emails, password hashes, sessions, full histories |
+| 4. End-to-end encrypted sync (recovery code) | B | low to moderate | ciphertext and random vault ids; blob size and timing |
 
-Option 2 is worth calling out. It looks convenient ("you already bind your game
-account"), but proving the uid to the server means the server receives a Cred or token
-it can use. Today's whole security story is that the server never sees a Cred. Do not
-trade that away for sign-in.
+**Option 2: why not.** Proving a uid to the server means the server receives a Cred or
+token it could use. That breaks the tool's central promise: the relay is stateless and
+the Cred never leaves the browser. Even a keyed `HMAC(secret, uid)` is only
+pseudonymisation, because the secret sits on the same server; one breach reverses every
+row. It would also build exactly the kind of central database of player identities that
+raises the publisher's and players' concerns most.
 
-## 3. Phase A in detail: the calibration contribution
+**Option 3: why not.**
+- Sessions and CSRF handling to build and maintain.
+- Password resets by email, and mail into mainland China delivers poorly.
+- Password hashing inside a 128 MB container.
+- Support requests for a single maintainer.
 
-### What is sent
-A per-player aggregate, not per-match rows: the existing `calibration()` output with
-these changes:
+## 3. Calibration upload (need A)
 
-- **Coarsen:** percentiles rounded (seconds to 5 s, kills per round to 0.5); counts above
-  50 bucketed. Activity becomes a bucket (1, 2–3, 4–7, 8+ matches per active day).
-- **Never sent:** uid, nickname, match ids, any timestamp, strategy and operator
-  names beyond the alliance and tier figures already in the aggregate, and anything about
-  other players in multiplayer matches.
-- **Guards:** only when the player has at least 10 rated matches; with a version field
-  so old clients cannot pollute new anchors.
-- **Shown first:** a "show exactly what will be sent" view prints the JSON before any
-  upload.
+### Payload
+Built in the browser as `calibrationPayload(matches)` from the existing
+`calibration()` aggregate. Only for players with at least 10 rated matches.
 
-Why not hash the uid: Arknights uids are short numeric strings, so all of them can be
-hashed in minutes. A hashed uid is a pseudonym anyone can reverse, not anonymisation.
+- **Kept:**
+  - percentile summaries (p25, p50, p75), coarsened, for kills per round, seconds per
+    round (overall and by difficulty), alliance tiers, active alliances and top layer,
+    squad quality and size, and rounds cleared or interrupted;
+  - matches per active day as a bucket (1, 2–3, 4–7, 8+);
+  - a `schema` version, so old clients cannot pollute new anchors.
+- **Changed:**
+  - mode, difficulty and result counts become **proportions**, rounded to 2 decimals;
+  - the exact match total becomes a `matchTier` (10–24, 25–49, 50–99, 100+);
+  - the exact number of active days is dropped. Exact counts let a player who posts a
+    screenshot of their report be picked out.
+- **Never sent:**
+  - uid, nickname, match ids, any timestamp;
+  - operator or strategy names;
+  - the Cred or account token;
+  - anything about other players in multiplayer matches.
+- **Shown first:** a "see exactly what is sent" view prints the JSON before any upload.
 
-### Identity without identity
-The browser makes a random contribution id (128-bit, `crypto.getRandomValues`) and keeps
-it in localStorage. Re-uploads from the same browser replace the earlier row, so one
-player is not counted ten times. The same id lets the player delete their row (a
-"withdraw and delete my data" button). The id is pseudonymous, not anonymous; the
-privacy notice says so. A player who clears the browser loses the ability to delete by
-id. The notice says that too, and gives a contact for manual deletion.
+**Why not hash the uid:** Arknights uids are short numbers, under 10⁹ candidates. An
+unsalted hash of every possible uid takes seconds to compute, so a hashed uid is a
+reversible pseudonym, not anonymisation.
 
-### Server side
-- `POST /api/contribute` and `DELETE /api/contribute/<id>`: JSON only, same Origin
-  checks and size cap as the relay, rate-limited per client in memory.
-- **IP addresses:** not stored or logged. The rate limiter keeps them in memory only,
-  as the relay already does.
-- **Storage:** one JSON Lines file on a small writable volume. Today's container is
-  read-only, so that is a server change.
-- **Retention:** rows older than 24 months are dropped. An anchor release keeps only the
-  derived figures.
-- **Abuse:**
-  - schema and range validation;
-  - robust statistics (medians, trimmed percentiles), so a few forged rows barely move
-    an anchor;
-  - a daily cap per client;
-  - the maintainer reviews outliers before each anchor release.
-- **CSP:** no change, since `connect-src 'self'` already covers it.
+**Why per player, not per match:**
+- The radar and the style type are player-level measures. Pooling raw matches would let
+  one 400-match player outweigh twenty 20-match players.
+- A sequence of per-match tuples (difficulty, rounds, kills, alliances) is a
+  fingerprint: anyone who knows two of a player's matches could single out the rest.
 
-### Publishing
-New anchors only when at least 20 contributors are in the cohort. Only derived anchor
-values go into the repo, never contribution rows. The rows stay on the server.
+### De-duplication and deletion without identity
+- **Slot:** on opt-in, the browser creates a random 256-bit `submissionSecret` and keeps
+  it locally. The server stores only `slot = SHA-256(submissionSecret)`.
+- **Uploads overwrite:** a new upload replaces the slot's row, with no history, so the
+  data holds one current snapshot per browser. Uploads are at most weekly, and only
+  after at least 5 new matches.
+- **Deletion:** "Delete my contributed data" sends the secret. The server hashes it and
+  deletes the row; the browser then forgets the secret.
+- **Leak safety:** a leaked data file holds only slot hashes, which cannot be used to
+  delete or overwrite anyone's row.
+- **Two browsers = two slots:** one player who opts in on two browsers fills two slots.
+  That small duplication is accepted rather than collecting any identity.
+
+### Server
+- **Endpoints:** `POST /api/calibration` and `DELETE /api/calibration`. JSON only, under
+  4 KB, with the same Origin checks as the relay.
+- **Validation:** a strict schema with no unknown keys. Game-physics invariants:
+  p25 ≤ p50 ≤ p75, proportions sum to 1, values within hard game bounds.
+- **No IP or User-Agent is stored or logged.** Rate limits live in memory only (as in
+  the relay), plus a global daily cap.
+- **Storage:** the root filesystem stays read-only. Add a small dedicated volume
+  (`/data`, `noexec,nosuid`) holding one JSON map, keyed by slot and written atomically
+  (temp file, then rename). Node 22's `node:sqlite` is still experimental, and a few
+  hundred rows do not need it.
+- **Timestamps:** each row keeps only a server-set `YYYY-MM`, used for expiry.
+- **Retention:** rows expire after 180 days, about one season. Published anchors keep
+  only derived values.
+
+### Publishing anchors
+- **Offline:** a local script reads a copy of the data file, computes anchors with
+  robust statistics (medians, trimmed percentiles), and prints histograms, so forged
+  spikes are visible before anything ships.
+- **Cohort floor:** at least 50 slots before replacing the one-player anchors, and at
+  least 30 within any difficulty or mode stratum before using that stratum's figures.
+  (The other draft proposed 100; see decision 4.)
+- **What gets published:** only anchor values go into the repo, with N and the date.
+  Rows are never published.
 
 ## 4. Consent
 
-- **Separate from binding.** Binding, reports and export work the same whether the
-  player agrees or not. Declining has no cost and no repeated nagging.
-- **When to ask:** once, after the first successful bind and fetch, when the player has
-  seen their own report. It is easier to judge "help calibrate this radar" after seeing
-  it. Asking inside the bind flow mixes consent with getting the tool to work, which
-  reads as a condition.
-- **Default:** no. No pre-ticked box. Both buttons equally prominent.
-- **Change later:** a toggle in the data menu, with "delete my contributed data". The
-  choice is kept in localStorage, per browser, and asked again only when what is
-  collected changes (a consent version).
-- **Withdrawal:** stops future uploads and deletes the row by id. Anchors already
-  derived from many players are not recomputed. The notice says this plainly.
+- **Placement:** shown once, on the bind panel, right after the first successful bind and
+  fetch, and only when the player has at least 10 matches.
+  - Not inside the token or Cred steps: there it would read like a condition of binding,
+    or like binding uploading account data.
+  - It is a non-blocking card, not a modal over the bind form.
+  - The player can open their report first and come back.
+  - This keeps the owner's "on the bind page" while separating consent from binding.
+- **Opt-in:** off by default, no pre-ticked box, both buttons equally prominent.
+  Binding, sync, reports and backups work the same either way. Declining has no cost,
+  and the card does not return.
+- **What it must state:**
+  - the purpose;
+  - what is sent, with a link to the live JSON preview;
+  - what is never sent;
+  - where the data is stored (Germany) and for how long (180 days);
+  - how to withdraw.
+- **Changing one's mind:** a toggle in the Data menu ("Anonymous calibration sharing"),
+  plus "Delete my contributed data" while a secret exists. Consent is asked again only
+  when the payload changes (a consent version).
+- **What withdrawal can and cannot undo:**
+  - It stops uploads and deletes the row at once.
+  - It cannot find a row whose secret was lost with a wiped browser; that row expires
+    within 180 days.
+  - It cannot "un-average" anchors already released.
 
-### Dialog text
+### Dialog text (first drafts; the four-language strings go through the two-draft process)
 
-**Traditional Chinese**
+**繁體中文**
 
 > **幫忙改進雷達與風格判定？**
-> 雷達與風格判定的標準目前只參考了少數玩家的對局。願意的話，本工具會把你的對局整理成匿名統計（例如各難度的回合用時分布），上傳到位於德國的伺服器，用來校準標準。
-> 不會上傳遊戲 UID、暱稱、對局時間，也不會上傳隊友的資料。你可以先查看要上傳的內容，之後也可以隨時在「資料管理」撤回並刪除。
-> 不同意也能照常使用所有功能。
-> [不同意] [同意] · 查看會上傳的內容 · 隱私說明
+> 雷達與風格判定的標準目前只參考了少數玩家的對局。願意的話，瀏覽器會把你的對局整理成匿名統計摘要（例如各難度比例、每回合用時與擊殺的分布），上傳到位於德國的伺服器，保存最多 180 天，用來校準標準。
+> 不會上傳遊戲 UID、暱稱、森空島 Cred、幹員名單、對局時間或隊友的資料。
+> 不同意也能照常使用所有功能；之後可隨時在「資料管理」停用並刪除已上傳的摘要。
+> 查看實際上傳內容 · 隱私說明　［暫時不要］［同意分享］
 
 **English**
 
 > **Help improve the radar and play-style results?**
-> The radar and play-style thresholds are based on only a few players' matches so far. If you agree, this tool turns your matches into anonymous statistics (such as how long rounds take at each difficulty) and uploads them to a server in Germany to recalibrate those thresholds.
-> Your game UID, nickname, match times and teammates' data are never uploaded. You can view exactly what is sent first, and withdraw and delete it at any time under Data.
-> Everything works the same if you decline.
-> [No thanks] [Agree] · See what is sent · Privacy notice
+> The radar and play-style thresholds are based on very few players' matches so far. If you agree, your browser turns your matches into an anonymous summary (such as difficulty ratios and how long rounds take) and uploads it to a server in Germany, kept for at most 180 days, to recalibrate them.
+> Your game UID, nickname, Skland Cred, operators, match times and teammates' data are never sent.
+> Everything works the same if you decline, and you can turn sharing off and delete your summary at any time under Data.
+> See exactly what is sent · Privacy notice　[Not now] [Agree to share]
 
-(These are first drafts. The four-language strings go through the usual two-draft text
-process.)
+## 5. Legal and platform exposure (not legal advice)
 
-## 5. Legal exposure (not legal advice; hedged where uncertain)
-
-- **GDPR.**
-  - The server is in Germany, so GDPR applies to what it stores.
-  - The random contribution id makes the rows pseudonymous, and pseudonymous data is
-    still personal data. Plan for: consent as the legal basis; a privacy notice (who,
-    what, why, how long, rights, contact); deletion on request; no processing beyond the
-    stated purpose.
-  - The household exemption does not cover a public site.
+- **GDPR (server in Germany).**
+  - The household exemption does not cover a public site, even a non-commercial
+    noindex one.
+  - Slot hashes plus the IP address seen during upload make the rows arguably
+    pseudonymous, not anonymous, so plan as if GDPR applies:
+    - consent as the legal basis (Art. 6(1)(a)), with withdrawal as easy as giving it;
+    - a privacy notice (controller contact, purpose, data, retention, rights);
+    - minimisation and the 180-day expiry.
 - **PIPL (mainland players).**
-  - Uploading to Germany is a cross-border transfer. PIPL asks for separate consent and
-    a notice naming the recipient and location; the dialog names Germany for that
-    reason.
-  - Truly anonymised information falls outside PIPL. The coarsened aggregate without
-    the id would be closer to that, but then deletion and de-duplication are lost.
-  - Whether a hobby site with no mainland entity is ever enforced against is uncertain.
-    Building to the rule is cheap here.
-- **Publisher terms.**
-  - The tool already uses an unofficial API.
-  - Storing aggregated, derived statistics is a smaller step than storing or
-    redistributing raw records, and much smaller than option 2 or 3, which would mirror
-    account-linked data from the platform.
-  - Never publish rows; publish only anchors.
-- **Non-commercial** status does not remove these duties. It does keep the risk
-  profile low.
+  - It applies to services offered to people in mainland China. Uploading to Germany is
+    a cross-border transfer if the data is personal information, which needs separate
+    consent and a notice naming the recipient and country. The dialog names Germany for
+    that reason.
+  - Truly anonymised information falls outside PIPL. The coarsened aggregate is close
+    to that, but the deletable slot keeps it pseudonymous.
+  - The 2024 cross-border rules exempt small, non-sensitive volumes from security
+    assessments, but not from consent and notice.
+  - Enforcement against a foreign hobby site is untested, and building to the rule is
+    cheap.
+- **Publisher terms: the main practical risk.**
+  - Reverse-engineered API access is already outside the platform's terms.
+  - Fan tools are tolerated in practice when they stay non-commercial, never look
+    official, keep request rates low, and do not build central databases of credentials,
+    uids or other players. Option 1 stays inside that line; options 2 and 3 would cross
+    it.
+- **Baseline even for a hobby project:**
+  - a privacy notice page;
+  - the unofficial-tool disclaimer (already in the footer);
+  - a non-personal contact address.
+  - A German Impressum is generally tied to business-like services; staying free of
+    ads, donations and affiliate links keeps the site clearly non-commercial (uncertain;
+    a contact address is good practice regardless).
 
 ## 6. Phased plan
 
-| Phase | Work | Touches |
-|---|---|---|
-| 1 | Privacy notice page; the "what would be sent" view built from `calibration()` with coarsening; consent dialog and data-menu toggle, with upload disabled behind a flag | page only |
-| 2 | `POST`/`DELETE /api/contribute`, a writable volume, retention job, rate limits; turn the flag on | server, compose, update.sh (volume), T3 review |
-| 3 | A local script that reads the rows (copied off the server by the maintainer), computes robust anchors, and prints them for review; release new anchors once at least 20 contributors | repo only |
-| 4 (optional) | E2E encrypted sync with a recovery code, if cross-device history is still wanted | server storage of blobs, key UX |
+| Phase | Work | Server | CSP | Relay |
+|---|---|---|---|---|
+| 0 | Strip other players' data on local save if match cards do not show it; `calibrationPayload()` with tests; JSON preview; privacy notice page; `navigator.storage.persist()` on bind | no | no | no |
+| 1 | `/api/calibration` endpoints, `/data` volume, validation, expiry sweep; consent card and Data-menu toggle | yes: compose volume, review at T3 | no (`connect-src 'self'` already) | no |
+| 2 | Offline recalibration script; release new anchors once the cohort floor is met | no | no | no |
+| 3 (only if asked) | Backup reminders after many unsaved matches; then E2E encrypted sync (AES-256-GCM in the browser, padded blobs, 180-day inactivity expiry) | 3b: yes | no | no |
 
-Phase 1 can ship without the server, but the dialog should not be shown until phase 2
-exists. A consent prompt for an upload that does not happen yet would mislead.
+The consent card ships with phase 1, never before it. A prompt for an upload that
+does not exist yet would mislead.
 
-## 7. Decisions for the owner
+## 7. What stays the same
 
-1. Build only calibration contributions now (recommended), or also cross-device sync?
-2. Keep the random contribution id, which gives deletion and de-duplication but is
-   pseudonymous? The alternative is truly anonymous one-shot uploads that cannot be
-   deleted or de-duplicated.
-3. Ask after the first report (recommended), or inside the bind flow as first requested?
-4. A contact for deletion requests and privacy questions, published in the notice: an
-   email or GitHub issues? (GitHub issues are public, so they are poor for deletion
-   requests.)
-5. Retention: 24 months?
-6. If option 4 is ever built: is a lost recovery code meaning lost data acceptable?
+- The Cred never leaves the browser except to Skland.
+- The relay stays stateless.
+- Match records stay in IndexedDB.
+
+## 8. Decisions for the owner
+
+1. No account system: build the calibration upload now, and leave cross-device sync
+   until players ask for it?
+2. Consent placement: the bind panel after the first successful fetch (recommended), or
+   after the first report renders?
+3. Keep the deletable slot (one-click deletion and no double counting, but
+   pseudonymous), or fire-and-forget uploads (more anonymous, no deletion)?
+4. Thresholds:
+   - at least 10 matches per upload;
+   - 180-day retention;
+   - cohort floor of 50 overall and 30 per stratum (or 100, as the other draft
+     proposed).
+5. Strip other players' data from stored multiplayer matches on save?
+6. A non-personal contact address for the privacy notice.
