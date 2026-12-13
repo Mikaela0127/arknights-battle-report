@@ -13,11 +13,10 @@
 - Public test site; server facts only in the local ops log. Deploy on push: every push to main touching `src/` or the workflow builds,
   signs and moves :release (build = run*100+attempt); `deploy/update.sh` refuses lower
   builds. build-501 (30-day default, sliding pills `src/public/slider.js`) is serving.
-- Footer links the GitHub repo (local commit, not pushed).
-- Designing accounts, server storage and an opt-in calibration upload with consent:
+- Footer GitHub link committed, not pushed. Designing storage and calibration upload:
   merged draft `docs/accounts-and-data.md` (brief: `docs/accounts-and-data-brief.md`).
-  Reviewed (combined review applied). Next: put the
-  decisions in its section 8 to the user. No code until the user decides.
+  Reviewed. Decided: no accounts; consent is a required choice before the first import.
+  Open: section 8 items 1, 3–6, and whether encrypted sync joins the first build.
 - The 2-minute timer is installed. Next: a `git push` of an app change should
   reach the site within ~7 min; check with `gh run list --workflow release.yml -L 1`.
 
@@ -29,6 +28,7 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
+- Design decisions in `docs/accounts-and-data.md` section 8, incl. a privacy contact.
 - Later: game names in 繁中/English/日本語 (ja difficulty names unverified).
 
 ## Last verified
