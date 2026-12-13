@@ -283,6 +283,23 @@ footer { max-width: 1040px; margin: 0 auto 32px; padding: 0 16px; color: var(--m
 .alliance .tier { font-weight: 700; font-size: 0.72rem; padding: 0 4px; border-radius: 3px; background: var(--code); }
 .alliance.tier-2 .tier { background: var(--accent); color: var(--accent-text); }
 
+/* ---------- share image ---------- */
+.share-button { margin-left: auto; }
+.share-dialog {
+    width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px 18px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.3);
+}
+.share-dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+.share-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.share-head h2 { margin: 0; font-size: 1.05rem; }
+.share-head .menu-close { position: static; float: none; margin: 0; }
+.share-preview { display: flex; justify-content: center; background: var(--code); border-radius: 8px; padding: 8px; min-height: 160px; }
+.share-preview img { display: block; max-width: 100%; max-height: min(62dvh, 900px); height: auto; border-radius: 4px; }
+.share-preview img:not([src]) { visibility: hidden; }
+.share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.share-actions button { font-weight: 600; }
+
 /* ---------- phones ---------- */
 @media (max-width: 600px) {
     /* The header wraps to two rows here; let it scroll away instead of covering the page. */
@@ -301,5 +318,8 @@ footer { max-width: 1040px; margin: 0 auto 32px; padding: 0 16px; color: var(--m
     .method-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
     .method-tab { padding: 6px 4px; font-size: 0.88rem; line-height: 1.3; }
     footer { padding: 0 12px; }
+    .share-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); padding: 12px; }
+    .share-preview img { max-height: 64dvh; }
+    .share-actions button { flex: 1 1 100%; padding: 10px; }
 }
 

@@ -15,8 +15,8 @@
 - Local commits since v0.3.0: QR fix; official-site method as a paste of
   web-api.hypergryph.com/account/info/hg (works on a phone alone); bind labels without
   "Skland"; phone layout. The user confirmed QR and official-site login locally.
-- Now: share image of the report (canvas, preview, save to album / download).
-  Next: user reviews it locally, then tag `v0.3.1` on their go.
+- Share image (canvas, preview, phone share sheet / download) committed locally.
+  Next: tag `v0.3.1` on the user's go; user checks album saving on a real phone.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.

@@ -24,7 +24,7 @@ function svg(tag, attributes = {}) {
  * Render the report into `root`. `input`: { matches (stored), resources names from
  * nameIndex, range, now, firstStored, t, language, onRange }.
  */
-export function renderReport(root, { matches: stored, resources = [], names, range, now, t, language, onRange }) {
+export function renderReport(root, { matches: stored, resources = [], names, range, now, t, language, onRange, onShare = null }) {
     const all = stored.map(readMatch)
     const firstStored = all.reduce((min, match) => (match.end !== null && (min === null || match.end < min) ? match.end : min), null)
     const selection = selectRange(all, range, now)
@@ -109,17 +109,23 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
             ? t('dur.hm', { h: integer.format(Math.floor(minutes / 60)), m: integer.format(minutes % 60) })
             : t('dur.m', { m: integer.format(minutes) })
     }
-    const tile = (label, value, sub) => el('div', 'tile', el('span', 'tile-label', label), el('strong', 'tile-value', value), sub ? el('span', 'tile-sub', sub) : null)
     const signed = new Intl.NumberFormat(language, { signDisplay: 'always' })
-    const tiles = el('div', 'tiles',
-        tile(t('sum.matches'), integer.format(sum.matches)),
-        tile(t('sum.wins'), integer.format(sum.wins), sum.winRate === null ? null : t('sum.winRate', { rate: percent.format(sum.winRate) })),
-        tile(t('sum.trophies'), sum.trophies === null ? '—' : integer.format(sum.trophies),
-            sum.trophyChange === null ? null : t('sum.trophyChange', { change: signed.format(sum.trophyChange) })),
-        tile(t('sum.playTime'), sum.playCovered ? duration(sum.playSeconds) : '—',
-            sum.playCovered && sum.playCovered < sum.matches ? t('sum.coverage', { n: integer.format(sum.playCovered), m: integer.format(sum.matches) }) : null),
-        tile(t('sum.streak'), integer.format(sum.streak)),
-        tile(t('sum.kills'), integer.format(sum.kills)))
+    const tileData = [
+        { label: t('sum.matches'), value: integer.format(sum.matches) },
+        { label: t('sum.wins'), value: integer.format(sum.wins), sub: sum.winRate === null ? null : t('sum.winRate', { rate: percent.format(sum.winRate) }) },
+        {
+            label: t('sum.trophies'), value: sum.trophies === null ? '—' : integer.format(sum.trophies),
+            sub: sum.trophyChange === null ? null : t('sum.trophyChange', { change: signed.format(sum.trophyChange) })
+        },
+        {
+            label: t('sum.playTime'), value: sum.playCovered ? duration(sum.playSeconds) : '—',
+            sub: sum.playCovered && sum.playCovered < sum.matches ? t('sum.coverage', { n: integer.format(sum.playCovered), m: integer.format(sum.matches) }) : null
+        },
+        { label: t('sum.streak'), value: integer.format(sum.streak) },
+        { label: t('sum.kills'), value: integer.format(sum.kills) }
+    ]
+    const tiles = el('div', 'tiles', ...tileData.map(({ label, value, sub }) =>
+        el('div', 'tile', el('span', 'tile-label', label), el('strong', 'tile-value', value), sub ? el('span', 'tile-sub', sub) : null)))
 
     // ----- most used -----
     const used = mostUsed(matches)
@@ -158,6 +164,40 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
     }
     activity.append(hidden(el('div', 'chart-tip')))
     hoverTips(activity)
+
+    // ----- share image -----
+    if (onShare) {
+        const shareDays = dayGrid(gridMatches(all, selection), selection, firstStored)
+        const weekdayName = new Intl.DateTimeFormat(language, { weekday: 'narrow' })
+        const card = {
+            kicker: 'BATTLE REPORT',
+            title: t('app.title'),
+            period: `${t(`range.${range}`)} · ${sampleText('eval.sample')}`,
+            notEnough: figures.enough ? null : t('report.notEnough', { n: integer.format(figures.sample) }),
+            styleHeading: t('eval.heading'),
+            typeName,
+            code: letters.join(''),
+            grade: letterGrade && figures.enough ? letterGrade : null,
+            gradeLabel: t('eval.grade', { grade: '' }).trim(),
+            traits: traitLines,
+            highlights: highlightLines,
+            radarHeading: t('radar.heading'),
+            axes: AXES.map(axis => ({ label: t(`radar.${axis}`), score: figures.axes[axis] ? Math.round(figures.axes[axis].score) : null })),
+            tiles: tileData,
+            activityHeading: t('grid.heading'),
+            activitySummary: gridSummary(shareDays.filter(day => day.inRange), t, integer),
+            days: shareDays,
+            // 2024-01-01 was a Monday; the grid starts on Mondays.
+            weekdays: Array.from({ length: 7 }, (_, i) => weekdayName.format(new Date(2024, 0, 1 + i))),
+            less: t('grid.less'),
+            more: t('grid.more'),
+            footer: t('share.footer')
+        }
+        const share = el('button', 'secondary share-button', t('share.button'))
+        share.type = 'button'
+        share.addEventListener('click', () => onShare(card))
+        head.append(share)
+    }
 
     root.replaceChildren(head, el('div', 'report-top', evaluation, radarBlock), tiles, activity, most, calibrationBlock(all, resources, t, stored))
 }

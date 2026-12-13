@@ -6,6 +6,7 @@ import { buildExport, missingVersions, parseArchive, toStoredMatch } from './arc
 import { openArchive } from './archive-db.js'
 import { RANGES, nameIndex } from './report-core.js'
 import { renderMatchCards, renderReport } from './report-view.js'
+import { drawShareCard } from './share-card.js'
 
 const $ = id => document.getElementById(id)
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024
@@ -599,12 +600,73 @@ function renderReportView() {
         now: Date.now(),
         t,
         language: state.language,
+        onShare: openShare,
         onRange: range => {
             state.range = range
             try { globalThis.localStorage?.setItem(RANGE_KEY, range) } catch { /* not saved */ }
             renderReportView()
         }
     })
+}
+
+// ---------- share image ----------
+
+const isPhone = () => detectPlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints }) === 'mobile'
+let shareImage = null // { blob, name } of the image in the open preview
+
+/** Draws the report as an image and shows it; saving waits for the player's click. */
+async function openShare(card) {
+    const dialog = $('share-dialog')
+    const phone = isPhone()
+    shareImage = null
+    $('share-image').removeAttribute('src')
+    $('share-image').alt = t('share.alt')
+    $('share-save').textContent = t(phone ? 'share.save' : 'share.download')
+    $('share-save').disabled = true
+    $('share-hint').textContent = phone ? t('share.hintPhone') : ''
+    $('share-hint').hidden = !phone
+    $('share-status').textContent = t('share.drawing')
+    showError('share-error', '')
+    if (!dialog.open) dialog.showModal()
+    try {
+        await document.fonts?.ready
+        const roles = knownRoles()
+        const viewed = state.viewUid ? roles.find(role => role.uid === state.viewUid) : roles.length === 1 ? roles[0] : null
+        const canvas = drawShareCard(document.createElement('canvas'), { ...card, name: viewed?.name || '', host: location.host },
+            { fontFamily: getComputedStyle(document.body).fontFamily })
+        const blob = await new Promise((resolve, reject) => canvas.toBlob(value => (value ? resolve(value) : reject(new Error('blob'))), 'image/png'))
+        // A data URL: the CSP allows data: images, not blob: ones.
+        $('share-image').src = canvas.toDataURL('image/png')
+        shareImage = { blob, name: `stronghold-report-${new Date().toISOString().slice(0, 10)}.png` }
+        $('share-save').disabled = false
+        $('share-status').textContent = ''
+    } catch {
+        $('share-status').textContent = ''
+        showError('share-error', t('share.failed'))
+    }
+}
+
+/** Phone: the system share sheet (Save Image puts it in the photo album); else a download. */
+async function saveShare() {
+    if (!shareImage) return
+    const { blob, name } = shareImage
+    if (isPhone()) {
+        const file = new File([blob], name, { type: 'image/png' })
+        if (navigator.canShare?.({ files: [file] })) {
+            try {
+                await navigator.share({ files: [file] })
+                return
+            } catch (error) {
+                if (error?.name === 'AbortError') return // the player closed the sheet
+            }
+        }
+    }
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
 async function exportArchive() {
@@ -701,6 +763,10 @@ async function start() {
     $('sync-button').addEventListener('click', sync)
     $('unbind-button').addEventListener('click', unbind)
     $('export-button').addEventListener('click', exportArchive)
+    $('share-save').addEventListener('click', saveShare)
+    $('share-close').addEventListener('click', () => $('share-dialog').close())
+    // A click on the backdrop (outside the dialog's box) closes it too.
+    $('share-dialog').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close() })
     $('import-file').addEventListener('change', importArchive)
     $('clear-button').addEventListener('click', clearArchive)
     $('matches-role').addEventListener('change', event => {
