@@ -1,7 +1,7 @@
 # State: arknights-battle-report
 
 ## Working on / how far
-- Increments 1–3 done: Cred binding, IndexedDB archive, JSON export/import, four
+- Increments 1–3 done: binding (Cred, QR, official site), IndexedDB archive, JSON export/import, four
   languages, home-page report (six-axis radar calibrated on the user's matches,
   alliance tiers from `src/public/alliance-tiers.js`), header menus, light/dark themes,
   match cards with images. Design and calibration: `docs/report-design.md`.
@@ -11,13 +11,12 @@
 
 ## Next step
 - Public repo (tag ruleset, signed GHCR releases). v0.2.0 deployed as a public test
-  (HTTPS, no password, noindex), update timer every 15 min; Cred binding works live.
+  (HTTPS, no password, noindex), updated by a timer; Cred binding works live.
   Server facts are only in the user's local server-ops log.
-- Done locally (commit 2da5b9f, T3 review converged in 3 rounds): three binding
-  methods: paste Cred; QR via stateless relay `src/qr-relay.js`; official-site console
-  snippet. Next: on the user's go, push and tag `v0.3.0`; then the user tests a real
-  QR scan and the official-site snippet on the live site.
-- Later: text review of `grid.*` strings; push local doc commits.
+- v0.3.0 (tagged 2026-12-13, picked up by the timer): three binding methods: paste Cred; QR via the
+  stateless relay `src/qr-relay.js`; official-site console snippet. Reviewed in three
+  rounds. Next: the user tests a real QR scan and the official-site snippet live.
+- Later: text review of `grid.*` strings.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
@@ -30,8 +29,10 @@
 - Later: game names in 繁中/English/日本語 (ja difficulty names unverified); R6 share image.
 
 ## Last verified
-- 2026-12-13: timer-run `update.sh` Result=success; live site 200 over HTTPS with CSP/HSTS/noindex headers; Skland preflight
-  allows any origin; `update.sh` first deploy healthy on the server.
+- 2026-12-13: `(cd src && npm test)` 62/62; QR tab checked at 127.0.0.1:3001 (code
+  shown, polling stops on tab switch and menu close).
+- 2026-12-13 (v0.2.0 live): site 200 over HTTPS with CSP/HSTS/noindex headers; Skland
+  preflight allows any origin; first timed update succeeded.
 - 2026-12-13: `(cd src && npm test)` 45/45; activity views checked at 127.0.0.1:3001
   with synthetic data (week, 30 days, season; light and dark; hover tooltips).
 - 2026-12-12: `deploy/update.sh` run locally against the v0.1.0 release (verify,
