@@ -14,9 +14,8 @@
   list, FAST, 5-month retention). Not merged into main, not deployed.
 
 ## Next step
-- Gemini T3 is drafting the 39 new `consent.*`/`calibShare.*`/`preview.*`/`privacy.*`
-  strings (scratchpad `strings3/`); merge with the current ones, run a T3 synthesis,
-  commit on the integration branch.
+- Strings done (dual draft + T3 synthesis, commit `cdb6ab9`). Ask the owner to merge
+  `wf/20261213-calib/integration` into main.
 - Then ask the owner to merge into main; before the push, a T3 push review, and the
   server compose needs `CALIBRATION_DIR=/data/calibration` (see `deploy/compose.yml`).
 - Later: offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8).
