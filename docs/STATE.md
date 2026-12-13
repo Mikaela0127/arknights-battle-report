@@ -11,12 +11,12 @@
 
 ## Next step
 - Public repo, signed GHCR releases; public test deployment (HTTPS, noindex) updated
-  by a timer. Server facts only in the user's local server-ops log. v0.3.0 live.
-- Local commits since v0.3.0: QR fix; official-site method as a paste of
-  web-api.hypergryph.com/account/info/hg (works on a phone alone); bind labels without
-  "Skland"; phone layout. The user confirmed QR and official-site login locally.
-- Share image (canvas, preview, phone share sheet / download) committed locally.
-  Next: tag `v0.3.1` on the user's go; user checks album saving on a real phone.
+  by a timer. Server facts only in the user's local server-ops log.
+- v0.3.1 tagged 2026-12-13 (release workflow passed): QR fix, official-site login by
+  pasting web-api.hypergryph.com/account/info/hg (phone alone), phone layout, share
+  image (`src/public/share-card.js`). Waiting for the timer to serve it.
+- Next: `curl -s -o /dev/null -w "%{http_code}" https://<site>/share-card.js` returns
+  200; then the user checks a phone bind and saving the share image to the album.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
