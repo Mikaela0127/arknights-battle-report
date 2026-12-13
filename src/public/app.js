@@ -9,6 +9,10 @@ import { renderMatchCards, renderReport } from './report-view.js'
 import { drawShareCard } from './share-card.js'
 import { attachSlider } from './slider.js'
 import { MAX_SEALED, createVaultApi, deriveVault, formatRecoveryCode, newRecoveryCode, readRecoveryCode, seal, unseal } from './vault.js'
+import {
+    MIN_RATED, agree, calibrationPayload, createCalibrationApi, decline, needsConsent, ratedCount, readConsent,
+    shouldUpload, writeConsent
+} from './calibration.js'
 
 const $ = id => document.getElementById(id)
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024
@@ -98,7 +102,11 @@ function renderAccountButton() {
     button.title = bound ? label : ''
     $('bind').hidden = bound
     $('account').hidden = !bound
-    $('account-menu').setAttribute('aria-labelledby', bound ? 'roles-heading' : 'bind-heading')
+    // Bound but not yet asked: the consent card stands in for the roles and sync controls.
+    const asking = bound && consentPending
+    $('consent').hidden = !asking
+    $('account-main').hidden = asking
+    $('account-menu').setAttribute('aria-labelledby', !bound ? 'bind-heading' : asking ? 'consent-heading' : 'roles-heading')
     $('bind-heading').textContent = picked ? t('known.updateHeading') : t('bind.heading')
     renderKnown()
 }
@@ -155,6 +163,7 @@ function applyLanguage() {
     renderRoles()
     renderAccountButton()
     renderBackup()
+    renderCalibration()
     void refreshArchiveView()
 }
 
@@ -275,13 +284,17 @@ async function bindCred(cred, isCurrent = () => true) {
     $('sync-status').textContent = wanted && !update ? t('known.notInAccount', { name: wanted.name || wanted.uid }) : ''
     showError('sync-error', '')
     setPick(state.uid)
+    // No choice stored yet for this consent version: the first import waits for one.
+    consentPending = needsConsent(consent)
+    syncAfterConsent = consentPending
+    keepStorage()
     await state.archive?.putRoles(roles)
     await loadStoredRoles()
     renderRoles()
     renderAccountButton()
     await refreshArchiveView()
     // After the caller's finally has cleared the busy flag.
-    if (update) setTimeout(() => void sync(), 0)
+    if (update && !consentPending) setTimeout(() => void sync(), 0)
     return true
 }
 
@@ -464,6 +477,8 @@ function unbind() {
     state.client = null
     state.roles = []
     state.uid = ''
+    consentPending = false
+    syncAfterConsent = false
     $('cred').value = ''
     $('token-input').value = ''
     renderAccountButton()
@@ -478,7 +493,7 @@ function setBusy(busy) {
     $('bind-button').disabled = busy || qrPhase === 'binding'
     $('token-button').disabled = busy || qrPhase === 'binding'
     $('qr-start').disabled = busy || qrPhase !== 'idle'
-    $('sync-button').disabled = busy || !state.client || !state.uid || !state.archive
+    $('sync-button').disabled = busy || consentPending || !state.client || !state.uid || !state.archive
     for (const button of $('roles').querySelectorAll('button')) button.disabled = busy || button.dataset.uid === state.uid
     const noArchive = !state.archive
     $('export-button').disabled = busy || noArchive
@@ -525,7 +540,7 @@ function renderRoles() {
 }
 
 async function sync() {
-    if (state.busy || !state.client || !state.uid || !state.archive) return
+    if (state.busy || consentPending || !state.client || !state.uid || !state.archive) return
     const { client, uid } = state
     const stillBound = () => state.client === client
     setBusy(true)
@@ -568,6 +583,7 @@ async function sync() {
         const total = await state.archive.countMatches(uid)
         if (stillBound() && state.uid === uid) $('sync-status').textContent = t('sync.done', { total, added })
         if (added || resources.length) requestBackup()
+        requestCalibration()
     } catch (error) {
         if (stillBound() && state.uid === uid) {
             $('sync-status').textContent = ''
@@ -1017,6 +1033,157 @@ function forgetBackup() {
     showError('backup-error', '')
 }
 
+// ---------- anonymous calibration sharing ----------
+
+const calibApi = createCalibrationApi()
+let consent = readConsent(globalThis.localStorage) // { version, choice, secret?, lastUpload?, lastCount? } or null
+let consentPending = false // bound with no stored choice: the first import waits for one
+let syncAfterConsent = false
+// Uploads and deletions run one at a time, so a deletion always lands after an upload
+// that started before it. They read the archive but never take its lock (state.busy).
+let calibChain = Promise.resolve()
+let calibNote = null // [key, params] for the Data menu's status line
+let persistAsked = false
+
+const saveConsent = next => {
+    consent = next
+    writeConsent(globalThis.localStorage, next)
+}
+
+/** Asks once per visit that the browser keep this site's storage; failures do not matter. */
+function keepStorage() {
+    if (persistAsked) return
+    persistAsked = true
+    try { navigator.storage?.persist?.().catch(() => {}) } catch { /* not supported */ }
+}
+
+/** The role whose matches are summarised: the bound or picked one, else the only one stored. */
+function calibrationUid() {
+    if (state.uid) return state.uid
+    if (state.pickedUid) return state.pickedUid
+    return state.storedRoles.length === 1 ? state.storedRoles[0].uid : ''
+}
+
+async function calibrationInput() {
+    const uid = calibrationUid()
+    if (!state.archive || !uid) return { stored: [], resources: [] }
+    const [stored, resources] = await Promise.all([state.archive.recentMatches(uid, 0), state.archive.getResources()])
+    return { stored, resources }
+}
+
+function calibErrorKey(error) {
+    return { network: 'calibShare.err.network', busy: 'calibShare.err.network', unavailable: 'calibShare.err.unavailable' }[error?.kind]
+        ?? 'calibShare.err.server'
+}
+
+function renderCalibration() {
+    const on = consent?.choice === 'yes' && !needsConsent(consent)
+    $('calib-toggle').checked = on
+    $('calib-delete').hidden = !consent?.secret
+    let text = ''
+    if (calibNote) text = t(...calibNote)
+    else if (on && consent.lastUpload) text = t('calibShare.since', { time: new Date(consent.lastUpload).toLocaleString(state.language) })
+    else if (on) text = t('calibShare.waiting', { n: MIN_RATED })
+    else text = t('calibShare.off')
+    $('calib-status').textContent = text
+}
+
+/** Queues a quiet upload check; shouldUpload decides whether anything is sent. */
+function requestCalibration() {
+    if (consent?.choice !== 'yes' || !state.archive) return
+    calibChain = calibChain.then(uploadCalibration).catch(() => {})
+}
+
+async function uploadCalibration() {
+    const current = consent
+    if (current?.choice !== 'yes') return
+    const { stored, resources } = await calibrationInput()
+    const count = ratedCount(stored)
+    const now = Date.now()
+    if (!shouldUpload(current, count, now)) return
+    const payload = calibrationPayload(stored, resources)
+    // Withdrawn while the archive was read: the queued deletion follows this task.
+    if (!payload || consent?.choice !== 'yes' || consent.secret !== current.secret) return
+    try {
+        await calibApi.upload(current.secret, payload)
+        // Recorded only if the slot is still the one uploaded to.
+        if (consent?.secret === current.secret) saveConsent({ ...consent, lastUpload: now, lastCount: count })
+        calibNote = null
+    } catch (error) {
+        calibNote = [calibErrorKey(error)]
+    }
+    renderCalibration()
+}
+
+/** Deletes this browser's row, then forgets its secret. Uploads stop at once. */
+function withdrawCalibration({ announce = true } = {}) {
+    saveConsent(decline(consent))
+    calibNote = null
+    renderCalibration()
+    calibChain = calibChain.then(async () => {
+        const secret = consent?.secret
+        if (!secret) return
+        try {
+            const deleted = await calibApi.remove(secret)
+            if (consent?.secret === secret) {
+                // Switched back on meanwhile: start over with a new slot.
+                const again = consent.choice === 'yes'
+                saveConsent(again ? agree(null) : decline(null))
+                if (again) requestCalibration()
+            }
+            calibNote = announce ? [deleted ? 'calibShare.deleted' : 'calibShare.nothing'] : null
+        } catch {
+            // The secret stays, so "Delete my contributed data" can try again.
+            calibNote = ['calibShare.err.delete']
+        }
+        renderCalibration()
+    }).catch(() => {})
+}
+
+/** A choice from the consent card or the Data-menu switch. */
+function chooseCalibration(yes) {
+    if (yes) {
+        saveConsent(agree(consent))
+        calibNote = null
+    } else if (consent?.secret) withdrawCalibration({ announce: !consentPending })
+    else saveConsent(decline(consent))
+    const continueImport = consentPending && syncAfterConsent
+    consentPending = false
+    syncAfterConsent = false
+    renderAccountButton()
+    renderCalibration()
+    setBusy(state.busy)
+    // Either answer continues the import; the upload check follows the new matches.
+    if (continueImport && state.client) setTimeout(() => void sync(), 0)
+    else if (yes) requestCalibration()
+}
+
+function deleteContribution() {
+    if (!consent?.secret) return
+    if (!confirm(t('calibShare.deleteConfirm'))) return
+    withdrawCalibration()
+}
+
+/**
+ * Opens a dialog from a control, inside the same menu: a modal opened outside an open
+ * popover would close that popover, and with it the consent card.
+ */
+function openDialog(dialog, opener) {
+    const host = opener?.closest('[popover]') ?? document.querySelector('main')
+    if (dialog.parentElement !== host) host.append(dialog)
+    if (!dialog.open) dialog.showModal()
+}
+
+async function openPreview(opener) {
+    const dialog = $('preview-dialog')
+    const { stored, resources } = await calibrationInput()
+    const payload = calibrationPayload(stored, resources)
+    $('preview-note').textContent = payload ? t('preview.note') : t('preview.none', { n: ratedCount(stored), min: MIN_RATED })
+    $('preview-json').textContent = payload ? JSON.stringify(payload, null, 2) : ''
+    $('preview-json').hidden = !payload
+    openDialog(dialog, opener)
+}
+
 // ---------- start ----------
 
 async function start() {
@@ -1112,6 +1279,16 @@ async function start() {
         setPick('')
         renderAccountButton()
     })
+    $('consent-no').addEventListener('click', () => chooseCalibration(false))
+    $('consent-yes').addEventListener('click', () => chooseCalibration(true))
+    $('calib-toggle').addEventListener('change', event => chooseCalibration(event.target.checked))
+    $('calib-delete').addEventListener('click', deleteContribution)
+    for (const button of document.querySelectorAll('[data-calib-preview]')) button.addEventListener('click', () => void openPreview(button))
+    for (const button of document.querySelectorAll('[data-privacy]')) button.addEventListener('click', () => openDialog($('privacy-dialog'), button))
+    for (const dialog of [$('preview-dialog'), $('privacy-dialog')]) {
+        dialog.addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close() })
+        for (const button of dialog.querySelectorAll('[data-close-dialog]')) button.addEventListener('click', () => dialog.close())
+    }
     try {
         state.archive = await openArchive()
         await loadStoredRoles()
@@ -1128,6 +1305,7 @@ async function start() {
     applyLanguage()
     // Matches saved from another device arrive on open.
     if (vault) void backupNow({ quiet: true })
+    requestCalibration()
 }
 
 void start()
