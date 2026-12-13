@@ -9,10 +9,10 @@ export const SECRET = /^[0-9a-f]{64}$/
 export const SCHEMA = 1
 const MATCH_TIERS = new Set(['10-24', '25-49', '50-99', '100+'])
 const PER_ACTIVE_DAY = new Set(['1', '2-3', '4-7', '8+'])
-const DIFFICULTIES = new Set(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'OTHER'])
+const DIFFICULTIES = new Set(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'FAST', 'OTHER'])
 const RESULTS = ['cleared', 'interrupted', 'unknown']
-const MODE = /^[A-Z][A-Z0-9_]{0,23}$/
-const MAX_MODES = 6
+// A closed list: free-form keys would let a modified client store arbitrary text.
+const MODES = new Set(['SINGLE', 'MULTI', 'OTHER'])
 const TOP_KEYS = ['schema', 'matchTier', 'perActiveDay', 'modes', 'difficulties', 'results', 'stats']
 const QUARTILES = ['p25', 'p50', 'p75']
 const SUM_TOLERANCE = 0.02
@@ -24,8 +24,8 @@ const STAT_BOUNDS = {
     killsPerRound: 500,
     secondsPerRound: 3600,
     activeAlliances: 20,
-    topLayer: 20,
-    squadQuality: 1000,
+    topLayer: 200,
+    squadQuality: 1, // a 0–1 score
     squadSize: 30,
     synergy: 100,
     roundsInterrupted: 100
@@ -56,6 +56,7 @@ function isProportion(value) {
 function isCoarse(value) {
     if (!isNumber(value) || value < 0) return false
     if (value === 0) return true
+    if (value < 0.01) return false // no game figure is that small; such values could carry hidden bits
     return Math.abs(value - Number(value.toPrecision(2))) <= value * EPSILON
 }
 
@@ -84,7 +85,7 @@ export function payloadProblem(p) {
     const { modes, difficulties, results, stats } = p
     if (!isRecord(modes)) return 'modes'
     const modeKeys = Object.keys(modes)
-    if (modeKeys.length < 1 || modeKeys.length > MAX_MODES || !modeKeys.every(key => MODE.test(key))) return 'modes'
+    if (modeKeys.length < 1 || !modeKeys.every(key => MODES.has(key))) return 'modes'
     if (!proportions(modes)) return 'modes'
 
     if (!isRecord(difficulties)) return 'difficulties'

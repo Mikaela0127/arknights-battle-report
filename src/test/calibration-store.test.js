@@ -17,7 +17,7 @@ function payload(matchTier = '10-24') {
         schema: 1,
         matchTier,
         perActiveDay: '2-3',
-        modes: { STANDARD: 1 },
+        modes: { SINGLE: 1 },
         difficulties: { NORMAL: 0.5, HARD: 0.5 },
         results: { cleared: 0.9, interrupted: 0.1, unknown: 0 },
         stats: { killsPerRound: { p25: 12, p50: 18, p75: 25 } }
@@ -75,12 +75,12 @@ test('sweep removes rows written retentionMonths or more calendar months ago', a
     await store.put(SECRET_A, payload())
     time = Date.UTC(2026, 2, 1) // March
     await store.put(SECRET_B, payload())
-    time = Date.UTC(2026, 5, 30, 23) // June: January is five months back
+    time = Date.UTC(2026, 4, 31, 23) // May: January is four months back
     assert.equal(await store.sweep(), 0)
-    time = Date.UTC(2026, 6, 1) // July
+    time = Date.UTC(2026, 5, 1) // June: at most 151 days after a January write, under the promised 180
     assert.equal(await store.sweep(), 1)
     assert.deepEqual(Object.keys(await readMap(dir)), [sha256(SECRET_B)])
-    time = Date.UTC(2026, 8, 1) // September
+    time = Date.UTC(2026, 7, 1) // August
     assert.equal(await store.sweep(), 1)
     assert.deepEqual(store.stats(), { slots: 0 })
 })

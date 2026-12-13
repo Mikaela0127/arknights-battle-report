@@ -15,17 +15,16 @@ export const UPLOAD_INTERVAL = 7 * 86_400_000 // at most weekly
 export const MIN_STRATUM = 3 // fewer values would leak single matches
 export const MAX_BODY = 4096 // bytes; the server refuses larger bodies
 
-const DIFFICULTIES = ['FUNNY', 'NORMAL', 'HARD', 'ABYSS']
-const MODE_KEY = /^[A-Z][A-Z0-9_]{0,23}$/
-const MAX_MODES = 6
+const DIFFICULTIES = ['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'FAST']
+const MODES = ['SINGLE', 'MULTI']
 // Upper bounds the server enforces, per stats key. A stratum holding any value outside
 // [0, bound] is left out rather than trimmed, so it is never biased by what was cut.
 const BOUNDS = {
     killsPerRound: 500,
     secondsPerRound: 3600,
     activeAlliances: 20,
-    topLayer: 20,
-    squadQuality: 1000,
+    topLayer: 200,
+    squadQuality: 1,
     squadSize: 30,
     synergy: 100,
     roundsInterrupted: 100
@@ -34,7 +33,7 @@ const BOUNDS = {
 // ---------- payload ----------
 
 const difficultyKey = difficulty => (DIFFICULTIES.includes(difficulty) ? difficulty : 'OTHER')
-const modeKey = mode => (MODE_KEY.test(mode) ? mode : 'OTHER')
+const modeKey = mode => (MODES.includes(mode) ? mode : 'OTHER')
 
 /** Counts as proportions rounded to 2 decimals that sum to exactly 1 (largest remainder). */
 export function proportions(counts) {
@@ -55,7 +54,8 @@ export function proportions(counts) {
 }
 
 /** Two significant digits; monotonic, so p25 <= p50 <= p75 survives it. */
-export const significant = value => (value === 0 ? 0 : Number(value.toPrecision(2)))
+// The server refuses non-zero values under 0.01, so tiny ones round to 0 or 0.01.
+export const significant = value => (value < 0.005 ? 0 : value < 0.01 ? 0.01 : Number(value.toPrecision(2)))
 
 /** { p25, p50, p75 } coarsened, or null with fewer than 3 values or any out of bounds. */
 export function quartiles(values, bound) {
@@ -110,20 +110,14 @@ function perActiveDay(games) {
     return '8+'
 }
 
-/** Mode proportions under at most 6 keys: the 5 commonest, the rest merged as OTHER. */
+/** Mode proportions over SINGLE, MULTI and OTHER (the server accepts no other keys). */
 function modeShares(games) {
     const counts = new Map()
     for (const match of games) {
         const key = modeKey(match.mode)
         counts.set(key, (counts.get(key) ?? 0) + 1)
     }
-    let entries = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    if (entries.length > MAX_MODES) {
-        const named = entries.filter(([key]) => key !== 'OTHER')
-        const kept = named.slice(0, MAX_MODES - 1)
-        const other = entries.filter(entry => !kept.includes(entry)).reduce((sum, [, n]) => sum + n, 0)
-        entries = [...kept, ['OTHER', other]]
-    }
+    const entries = [...counts].sort((a, b) => a[0].localeCompare(b[0]))
     return proportions(Object.fromEntries(entries))
 }
 

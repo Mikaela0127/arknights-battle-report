@@ -9,7 +9,7 @@ function fullPayload() {
         schema: 1,
         matchTier: '25-49',
         perActiveDay: '2-3',
-        modes: { STANDARD: 0.67, MULTI_PLAYER: 0.33 },
+        modes: { SINGLE: 0.67, MULTI: 0.33 },
         difficulties: { NORMAL: 0.33, HARD: 0.33, ABYSS: 0.33 },
         results: { cleared: 0.8, interrupted: 0.15, unknown: 0.05 },
         stats: {
@@ -17,7 +17,7 @@ function fullPayload() {
             secondsPerRound: q(95, 130, 180),
             activeAlliances: q(2, 3, 4),
             topLayer: q(2, 3, 3),
-            squadQuality: q(150, 210, 260),
+            squadQuality: q(0.15, 0.21, 0.26),
             squadSize: q(7, 8, 9),
             synergy: q(0.45, 0.6, 0.72),
             roundsInterrupted: q(3, 5, 7),
@@ -33,7 +33,7 @@ function minimalPayload() {
         schema: 1,
         matchTier: '10-24',
         perActiveDay: '1',
-        modes: { STANDARD: 1 },
+        modes: { SINGLE: 1 },
         difficulties: { OTHER: 1 },
         results: { cleared: 1, interrupted: 0, unknown: 0 },
         stats: {}
@@ -66,7 +66,7 @@ test('accepts a full payload and a minimal one, also after a JSON round trip', (
 test('accepts float noise from rounding and sums within 0.02', () => {
     assert.ok(validatePayload(changed(p => { p.stats.synergy = q(0.1 + 0.2, 0.4, 0.7 * 0.1 * 10) })))
     assert.ok(validatePayload(changed(p => { p.results = { cleared: 0.33, interrupted: 0.33, unknown: 0.33 } })))
-    assert.ok(validatePayload(changed(p => { p.modes = { A: 0.5, B: 0.52 } })))
+    assert.ok(validatePayload(changed(p => { p.modes = { SINGLE: 0.5, MULTI: 0.52 } })))
 })
 
 test('rejects anything that is not a plain object', () => {
@@ -75,6 +75,7 @@ test('rejects anything that is not a plain object', () => {
 
 test('rejects unknown and missing top-level keys, including identity fields', () => {
     assert.equal(payloadProblem(changed(p => { p.uid = '12345678' })), 'keys')
+    assert.equal(payloadProblem(changed(p => { p.modes = { SINGLE: 0.5, UID_12345678: 0.5 } })), 'modes') // closed list
     assert.equal(payloadProblem(changed(p => { p.nickname = 'Doctor' })), 'keys')
     assert.equal(payloadProblem(changed(p => { delete p.results })), 'keys')
     assert.equal(payloadProblem(changed(p => { delete p.stats })), 'keys')
@@ -121,7 +122,8 @@ test('rejects quartiles out of order, over bounds, negative, non-finite or too p
     assert.equal(payloadProblem(changed(p => { p.stats.synergy = q(-1, 0.5, 0.6) })), 'stats.synergy')
     assert.equal(payloadProblem(changed(p => { p.stats.topLayer = q(NaN, 3, 3) })), 'stats.topLayer')
     assert.equal(payloadProblem(changed(p => { p.stats.topLayer = q(2, 3, Infinity) })), 'stats.topLayer')
-    assert.equal(payloadProblem(changed(p => { p.stats.squadQuality = q(151, 210, 260) })), 'stats.squadQuality')
+    assert.equal(payloadProblem(changed(p => { p.stats.squadQuality = q(0.15, 0.21, 1.1) })), 'stats.squadQuality')
+    assert.equal(payloadProblem(changed(p => { p.stats.squadQuality = q(0.005, 0.21, 0.26) })), 'stats.squadQuality') // under 0.01
     assert.equal(payloadProblem(changed(p => { p.stats.activeAlliances = { p25: 2, p50: 3 } })), 'stats.activeAlliances')
     assert.equal(payloadProblem(changed(p => { p.stats.activeAlliances = { ...q(2, 3, 4), p90: 5 } })), 'stats.activeAlliances')
     assert.equal(payloadProblem(changed(p => { p.stats.activeAlliances = [2, 3, 4] })), 'stats.activeAlliances')

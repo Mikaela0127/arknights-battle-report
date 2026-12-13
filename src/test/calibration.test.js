@@ -47,7 +47,7 @@ const TOP_KEYS = ['difficulties', 'matchTier', 'modes', 'perActiveDay', 'results
 const STAT_KEYS = new Set(['killsPerRound', 'secondsPerRound', 'activeAlliances', 'topLayer', 'squadQuality', 'squadSize',
     'synergy', 'roundsInterrupted', 'secondsPerRoundByDifficulty', 'killsPerRoundByDifficulty', 'roundsCleared'])
 const BY_DIFFICULTY = ['secondsPerRoundByDifficulty', 'killsPerRoundByDifficulty', 'roundsCleared']
-const DIFFICULTY_KEYS = new Set(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'OTHER'])
+const DIFFICULTY_KEYS = new Set(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'FAST', 'OTHER'])
 
 const sum = object => Object.values(object).reduce((total, value) => total + value, 0)
 const isQ = q => q && Object.keys(q).sort().join() === 'p25,p50,p75' && q.p25 <= q.p50 && q.p50 <= q.p75 &&
@@ -59,8 +59,8 @@ function assertSpec(payload) {
     assert.ok(['10-24', '25-49', '50-99', '100+'].includes(payload.matchTier))
     assert.ok(['1', '2-3', '4-7', '8+'].includes(payload.perActiveDay))
     const modes = Object.keys(payload.modes)
-    assert.ok(modes.length >= 1 && modes.length <= 6)
-    for (const key of modes) assert.match(key, /^[A-Z][A-Z0-9_]{0,23}$/)
+    assert.ok(modes.length >= 1)
+    for (const key of modes) assert.ok(['SINGLE', 'MULTI', 'OTHER'].includes(key), key)
     for (const key of Object.keys(payload.difficulties)) assert.ok(DIFFICULTY_KEYS.has(key), key)
     assert.deepEqual(Object.keys(payload.results).sort(), ['cleared', 'interrupted', 'unknown'])
     for (const group of [payload.modes, payload.difficulties, payload.results]) {
@@ -104,7 +104,7 @@ test('the payload has exactly the spec keys and valid values', () => {
     assertSpec(payload)
     assert.equal(payload.matchTier, '25-49')
     assert.deepEqual(payload.modes, { MULTI: 0.5, SINGLE: 0.5 })
-    assert.equal(payload.difficulties.OTHER, 0.2) // 极速 is not one of the spec's difficulty keys
+    assert.equal(payload.difficulties.FAST, 0.2)
     assert.ok(payload.stats.roundsCleared.HARD)
     assert.ok(payload.stats.roundsInterrupted)
     assert.ok(payload.stats.synergy)
@@ -132,12 +132,10 @@ test('proportions sum to 1 even when each third rounds down', () => {
     assert.ok(Math.abs(sum(payload.results) - 1) <= 0.02)
 })
 
-test('modes beyond six are merged into OTHER; odd mode ids become OTHER', () => {
-    const records = many(24, i => ({ modeType: ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7', 'bad-mode'][i % 8] }))
+test('modes other than SINGLE and MULTI become OTHER', () => {
+    const records = many(24, i => ({ modeType: ['SINGLE', 'MULTI', 'A1', 'bad-mode'][i % 4] }))
     const payload = calibrationPayload(records, resources)
-    assert.equal(Object.keys(payload.modes).length, 6)
-    assert.ok('OTHER' in payload.modes)
-    assert.ok(!('bad-mode' in payload.modes))
+    assert.deepEqual(payload.modes, { MULTI: 0.25, OTHER: 0.5, SINGLE: 0.25 })
     assertSpec(payload)
 })
 
@@ -160,7 +158,7 @@ test('strata with fewer than 3 values are omitted', () => {
 })
 
 test('a stratum with values beyond the hard bounds is left out, not trimmed', () => {
-    const records = many(12, i => ({ bondInfo: [{ bondId: 'visiShip', activate: 1, layer: i < 2 ? 140 : 3 }] }))
+    const records = many(12, i => ({ bondInfo: [{ bondId: 'visiShip', activate: 1, layer: i < 2 ? 250 : 3 }] }))
     const payload = calibrationPayload(records, resources)
     assert.ok(!('topLayer' in payload.stats))
     assert.ok(payload.stats.activeAlliances)

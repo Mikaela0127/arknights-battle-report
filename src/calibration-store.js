@@ -34,7 +34,7 @@ const monthIndex = month => {
  * silently replaced; a row in it without a valid slot and month cannot expire, so it
  * is dropped on load and gone at the next write.
  */
-export async function createCalibrationStore({ dir, maxSlots = 5000, retentionMonths = 6, now = Date.now }) {
+export async function createCalibrationStore({ dir, maxSlots = 5000, retentionMonths = 5, now = Date.now }) {
     await mkdir(dir, { recursive: true, mode: 0o700 })
     for (const name of await readdir(dir)) {
         if (name.startsWith(`${FILE}.tmp-`)) await unlink(join(dir, name)).catch(() => {}) // left by a crash
