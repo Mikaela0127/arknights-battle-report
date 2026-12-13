@@ -13,6 +13,12 @@ decisions (section 8). Nothing here is built yet.
 
 - **Need A** is urgent: the anchors rest on one player's ~100 matches.
 - **Need B** is a convenience. JSON export and import already cover it by hand.
+- **History already grows past Skland's window:** each sync merges the recent matches
+  Skland returns into the browser's IndexedDB archive, which keeps every match it has
+  seen. Matches are lost only if:
+  - the player plays more matches between two visits than Skland's window holds;
+  - the browser's storage is cleared without a backup;
+  - the player switches device. Without sync, the archive is per browser.
 - **Why they are designed separately:** A can be close to anonymous, while B holds the
   most sensitive thing the tool touches, a full play history tied to a game account.
 
@@ -137,20 +143,23 @@ reversible pseudonym, not anonymisation.
 
 ## 4. Consent
 
-- **Placement:** shown once, on the bind panel, right after the first successful bind and
-  fetch, and only when the player has at least 10 matches.
-  - Not inside the token or Cred steps: there it would read like a condition of binding,
-    or like binding uploading account data.
-  - It is a non-blocking card, not a modal over the bind form.
-  - **A clear bind-complete state comes first:** "Synced N matches", with an "Open
-    report" button, shown above the card and visually distinct, so "Agree to share" is
-    never mistaken for finishing the bind.
-  - The player can open their report first and come back. Only "Not now" or "Agree"
-    answers the card; closing the panel or navigating away does not.
-  - This keeps the owner's "on the bind page" while separating consent from binding.
+- **Placement (owner's decision, 2026-12-13): a required choice before the first
+  import.**
+  - After the bind succeeds and before the first matches are imported, the bind panel
+    asks the question.
+  - The import continues only after the player picks one of the two buttons. Either
+    answer imports and unlocks every feature; there is no way to skip the question, and
+    no third path.
+  - Asked once per browser, and again only when the payload changes (a consent version).
+    Uploads still wait until the player has at least 10 rated matches.
+  - It is shown as a step of the bind panel, not inside the token or Cred fields, so it
+    is not mistaken for part of logging in.
+  - **Why this is still free consent:** declining costs nothing, both buttons have equal
+    weight, and the wording says either answer continues the import. A forced choice is
+    allowed; a forced "yes" is not (GDPR Art. 7(4)).
 - **Opt-in:** off by default, no pre-ticked box, both buttons equally prominent.
   Binding, sync, reports and backups work the same either way. Declining has no cost,
-  and the card does not return.
+  and the question does not return.
 - **What it must state:**
   - the purpose;
   - what is sent, with a link to the live JSON preview;
@@ -174,16 +183,16 @@ reversible pseudonym, not anonymisation.
 > **幫忙改進雷達與風格判定？**
 > 目前的判定標準只建立在一位玩家的對局上。若你同意，瀏覽器會把對局整理成匿名統計摘要（例如各難度比例、每回合用時與擊殺的分布），上傳到位於德國的伺服器（最多保存 180 天），之後同步新對局時每週最多更新一次。
 > 摘要不會包含遊戲 UID、暱稱、登入憑證、幹員與策略名稱、對局時間或隊友的資料。
-> 不同意也能照常使用所有功能；之後可隨時在這個瀏覽器的「資料管理」停用，並刪除已上傳的摘要。
-> 查看實際上傳內容 · 隱私說明　［暫時不要］［同意分享］
+> 不論選哪一個都會繼續匯入對局，所有功能照常使用；之後可隨時在這個瀏覽器的「資料管理」更改，並刪除已上傳的摘要。
+> 查看實際上傳內容 · 隱私說明　［不分享］［同意分享］
 
 **English**
 
 > **Help improve the radar and play-style results?**
 > The current thresholds are calibrated on just one player's matches. If you agree, your browser turns your matches into an anonymous summary (such as difficulty ratios and how round times and kills are spread), uploads it to a server in Germany (kept for at most 180 days), and updates it at most weekly as you sync new matches.
 > The summary never includes your game UID, nickname, login credentials, operator or strategy names, match times, or teammates' data.
-> Everything works the same if you decline, and you can turn sharing off and delete your summary from this browser at any time under Data.
-> See exactly what is sent · Privacy notice　[Not now] [Agree to share]
+> Either choice continues the import and everything works the same. You can change this and delete your summary from this browser at any time under Data.
+> See exactly what is sent · Privacy notice　[Don't share] [Agree to share]
 
 ## 5. Legal and platform exposure (not legal advice)
 
@@ -249,8 +258,8 @@ does not exist yet would mislead.
 
 1. No account system: build the calibration upload now, and leave cross-device sync
    until players ask for it?
-2. Consent placement: the bind panel after the first successful fetch (recommended), or
-   after the first report renders?
+2. Consent placement: decided, a required choice on the bind panel before the first
+   import (section 4).
 3. Keep the deletable slot (one-click deletion and no double counting, but
    pseudonymous), or fire-and-forget uploads (more anonymous, no deletion)?
 4. Thresholds:
