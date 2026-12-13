@@ -38,12 +38,12 @@ Tagging a version (`v1.2.3`; push one tag and let its run finish before the next
 (keyless, bound to this repository's release workflow and tag) and moves `:release` to
 it when it is the highest version. Pushing to `main` deploys nothing.
 
-`deploy/` holds examples for a private deployment: a compose file that runs a pinned
-digest, a Caddy site with a password and HTTPS, and a systemd timer whose `update.sh`
+`deploy/` holds deployment examples: a compose file that runs a pinned digest, a Caddy
+site with HTTPS (and an optional password), and a systemd timer whose `update.sh`
 pulls `:release`, deploys it only if the signature verifies, and rolls back if the new
 container is not healthy; it never moves to an older version or retries a digest that
-failed. It needs cosign v3 or newer. Keep that folder root-owned (0755; `update.sh`
-0755, other files 0644). The GHCR package must be public for an anonymous pull.
+failed. It verifies with a digest-pinned cosign image. Run it as a
+non-root user in the docker group, from a folder only that user can write. The GHCR package must be public for an anonymous pull.
 
 ## Notes
 

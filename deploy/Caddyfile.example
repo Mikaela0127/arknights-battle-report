@@ -1,10 +1,12 @@
-# Example Caddy site for a private deployment: HTTPS (required: Web Crypto and the
-# clipboard need a secure context) and a password in front of everything.
-# Make the hash with `caddy hash-password`; never put the plain password here.
+# Example Caddy site. HTTPS is required: Web Crypto and the clipboard need a secure
+# context. The password is optional: drop the basic_auth block for a public site (each
+# visitor's Cred stays in their own browser). Make the hash with `caddy hash-password`;
+# never put the plain password here.
 report.example.com {
 	basic_auth {
 		you $2a$14$REPLACE_WITH_HASH
 	}
 	header Strict-Transport-Security "max-age=31536000"
+	header X-Robots-Tag "noindex, nofollow"
 	reverse_proxy 127.0.0.1:3001
 }

@@ -6,6 +6,9 @@ Requires=docker.service
 [Service]
 Type=oneshot
 TimeoutStartSec=15min
-# Example path: the root-owned folder holding compose.yml and update.sh on the server.
+# Example values: a non-root account in the docker group, and the folder it owns that
+# holds compose.yml and update.sh.
+User=deployer
+Group=deployer
 WorkingDirectory=/opt/example/battle-report
 ExecStart=/opt/example/battle-report/update.sh

@@ -6,16 +6,19 @@
   alliance tiers from `src/public/alliance-tiers.js`), header menus, light/dark themes,
   match cards with images. Design and calibration: `docs/report-design.md`.
 - Release prep: public GitHub repo (MIT), tag-release workflow
-  (`.github/workflows/release.yml`, signed images on GHCR), private deployment
-  examples in `deploy/` (Caddy password + HTTPS, verified-digest updates).
+  (`.github/workflows/release.yml`, signed images on GHCR), deployment
+  examples in `deploy/` (Caddy HTTPS, verified-digest updates).
 
 ## Next step
-- Waiting for the user's go-ahead to push. Then: `gh repo create
-  Mikaela0127/arknights-battle-report --public --source . --push` (needs the token's
-  `workflow` scope first), add a ruleset protecting `refs/tags/v*`, tag `v0.1.0`, make
-  the GHCR package public, set up the server from `deploy/`.
-- Pre-push review done as fallback (Gemini 429): cold-review two rounds, findings fixed;
-  `/security-review` cannot run without a remote base.
+- Published (public repo, tag ruleset); `v0.1.0` released, image public and signed.
+- Deploying to the user's VPS (public test, no password). DNS and target folder done;
+  read-only probes logged (server facts only in the user's local server-ops log).
+  `deploy/update.sh` reviewed (three rounds) and tested in `docker:cli`. Next: push,
+  copy `deploy/` files plus the server-only override to the target folder, run
+  `update.sh` once, append the Caddy site (backup, validate, reload), then the user
+  installs the systemd units with sudo.
+- Activity redesign committed (9c56bb3); its `grid.*` strings still need the text
+  review.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
@@ -24,12 +27,11 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Pushing workflow files needs the gh token's `workflow` scope (`gh auth refresh -s workflow`).
-- Server details for the deploy (host, domain, Caddy setup); GHCR package visibility.
+- Server details for the deploy: SSH alias, domain, Caddy config location, CPU arch.
 - Later: game names in 繁中/English/日本語 (ja difficulty names unverified); R6 share image.
 
 ## Last verified
-- 2026-12-12: `(cd src && npm test)` 45/45 pass; image built and run read-only with
-  the health check (`docker run --read-only --cap-drop ALL`); report rendered at 127.0.0.1:3001
-  with synthetic data (zh-Hant, en, ja; season and week views), no console errors;
-  synthetic data cleared afterwards.
+- 2026-12-13: `(cd src && npm test)` 45/45; activity views checked at 127.0.0.1:3001
+  with synthetic data (week, 30 days, season; light and dark; hover tooltips).
+- 2026-12-12: `deploy/update.sh` run locally against the v0.1.0 release (verify,
+  healthy, no-op rerun; failure path skips the digest).

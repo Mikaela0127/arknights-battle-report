@@ -40,7 +40,8 @@ for the server and `node --test`. Runs in Docker.
   deploy values (domain, server paths, password hashes): `deploy/` holds examples only.
 - Releases: a `v*.*.*` tag makes `.github/workflows/release.yml` test and publish the
   image to GHCR (`:version`, `:release`); the user's server pulls `:release` itself.
-  The deployment is private (Caddy password + HTTPS).
+  The deployment is a public test since 2026-12-13 (HTTPS, no password, noindex): each
+  visitor's Cred stays in their own browser; the server only serves static files.
 
 ## Commands
 ```bash
