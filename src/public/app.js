@@ -632,7 +632,7 @@ async function openShare(card) {
         await document.fonts?.ready
         const roles = knownRoles()
         const viewed = state.viewUid ? roles.find(role => role.uid === state.viewUid) : roles.length === 1 ? roles[0] : null
-        const canvas = drawShareCard(document.createElement('canvas'), { ...card, name: viewed?.name || '', host: location.host },
+        const canvas = drawShareCard(document.createElement('canvas'), { ...card, name: viewed?.name && viewed.name !== viewed.uid ? viewed.name : '', host: location.host },
             { fontFamily: getComputedStyle(document.body).fontFamily })
         const blob = await new Promise((resolve, reject) => canvas.toBlob(value => (value ? resolve(value) : reject(new Error('blob'))), 'image/png'))
         // A data URL: the CSP allows data: images, not blob: ones.
@@ -647,9 +647,19 @@ async function openShare(card) {
 }
 
 /** Phone: the system share sheet (Save Image puts it in the photo album); else a download. */
+let sharing = false
+
 async function saveShare() {
-    if (!shareImage) return
-    const { blob, name } = shareImage
+    if (!shareImage || sharing) return // a second tap while the share sheet is open
+    sharing = true
+    try {
+        await exportShare(shareImage)
+    } finally {
+        sharing = false
+    }
+}
+
+async function exportShare({ blob, name }) {
     if (isPhone()) {
         const file = new File([blob], name, { type: 'image/png' })
         if (navigator.canShare?.({ files: [file] })) {
@@ -765,7 +775,8 @@ async function start() {
     $('export-button').addEventListener('click', exportArchive)
     $('share-save').addEventListener('click', saveShare)
     $('share-close').addEventListener('click', () => $('share-dialog').close())
-    // A click on the backdrop (outside the dialog's box) closes it too.
+    // A click on the backdrop closes it too: the dialog has no padding of its own, so
+    // only a click outside its box lands on the dialog element itself.
     $('share-dialog').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close() })
     $('import-file').addEventListener('change', importArchive)
     $('clear-button').addEventListener('click', clearArchive)

@@ -27,7 +27,7 @@ older ones for you.
   backup from the Data menu; import it to move to another browser or address.
 - A strict Content-Security-Policy allows scripts only from the site itself, network
   requests only to the site itself (the login relay) and Skland's API, and images only
-  from Hypergryph's CDN.
+  from the site itself and Hypergryph's CDN.
 
 ## Run locally
 

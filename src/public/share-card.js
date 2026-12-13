@@ -58,11 +58,11 @@ function paint(ctx, card, family) {
     font(46, 700)
     ctx.fillStyle = COLORS.text
     ctx.fillText(card.title, PAD, y)
-    if (card.name) {
-        const titleWidth = ctx.measureText(card.title).width
+    const nameRoom = INNER - ctx.measureText(card.title).width - 24
+    if (card.name && nameRoom >= 48) {
         font(28)
         ctx.fillStyle = COLORS.muted
-        ctx.fillText(clip(ctx, card.name, INNER - titleWidth - 24), PAD + titleWidth + 24, y)
+        ctx.fillText(clip(ctx, card.name, nameRoom), CARD_WIDTH - PAD - nameRoom, y)
     }
     y += 34
     rule(ctx, y)
@@ -135,10 +135,11 @@ function paint(ctx, card, family) {
     // ----- footer -----
     rule(ctx, y)
     y += 44
+    font(20, 600, MONO)
+    const hostWidth = card.host ? ctx.measureText(card.host).width + 32 : 0
     font(20)
     ctx.fillStyle = COLORS.muted
-    const hostWidth = card.host ? ctx.measureText(card.host).width + 32 : 0
-    const footer = wrap(ctx, card.footer, INNER - hostWidth)
+    const footer = wrap(ctx, card.footer, Math.max(INNER / 2, INNER - hostWidth))
     footer.forEach((line, i) => ctx.fillText(line, PAD, y + i * 28))
     if (card.host) {
         font(20, 600, MONO)
@@ -147,7 +148,7 @@ function paint(ctx, card, family) {
         ctx.fillText(card.host, CARD_WIDTH - PAD, y)
         ctx.textAlign = 'left'
     }
-    return y + (footer.length - 1) * 28 + PAD
+    return y + (Math.max(1, footer.length) - 1) * 28 + PAD
 }
 
 // ---------- parts ----------
@@ -288,11 +289,14 @@ function radarChart(ctx, x, y, size, axes, font) {
     })
     axes.forEach((axis, i) => {
         const [lx, ly] = point(i, radius + 34)
-        ctx.textAlign = Math.abs(lx - cx) < 4 ? 'center' : lx > cx ? 'left' : 'right'
+        const align = Math.abs(lx - cx) < 4 ? 'center' : lx > cx ? 'left' : 'right'
+        ctx.textAlign = align
+        // Room up to the column's edges (the gap before the tiles on the right).
+        const room = align === 'center' ? size : align === 'left' ? x + size + 16 - lx : lx - x + PAD / 2
         const above = ly < cy - radius * 0.5
         font(22)
         ctx.fillStyle = COLORS.muted
-        ctx.fillText(axis.label, lx, above ? ly - 30 : ly)
+        ctx.fillText(clip(ctx, axis.label, room), lx, above ? ly - 30 : ly)
         font(32, 700, MONO)
         ctx.fillStyle = axis.score === null ? COLORS.muted : COLORS.text
         ctx.fillText(axis.score === null ? '—' : String(axis.score), lx, above ? ly + 4 : ly + 34)
@@ -369,19 +373,23 @@ function activity(ctx, card, y, font) {
         const side = PAD + 7 * (size + gap) + 24
         font(28, 700)
         ctx.fillStyle = COLORS.text
-        wrap(ctx, card.activitySummary, CARD_WIDTH - PAD - side).forEach((text, i) => ctx.fillText(text, side, top + 40 + i * 40))
-        legend(ctx, side, top + rows * (size + gap) - gap - 24, 24, font, card)
-        return top + rows * (size + gap) - gap
+        const summary = wrap(ctx, card.activitySummary, CARD_WIDTH - PAD - side)
+        summary.forEach((text, i) => ctx.fillText(text, side, top + 40 + i * 40))
+        // Under the summary, and level with the last row when the grid is taller.
+        const legendY = Math.max(top + rows * (size + gap) - gap - 24, top + 40 + (summary.length - 1) * 40 + 24)
+        legend(ctx, side, legendY, 24, font, card)
+        return Math.max(top + rows * (size + gap) - gap, legendY + 24)
     }
     const columns = Math.ceil(days.length / 7)
     const gap = 4
     const size = Math.min(40, (INNER - gap * (columns - 1)) / columns)
     days.forEach((day, i) => paintCell(day, PAD + Math.floor(i / 7) * (size + gap), y + (i % 7) * (size + gap), size, Math.min(6, size / 4)))
     const bottom = y + 7 * (size + gap) - gap
+    const legendX = CARD_WIDTH - PAD - 5 * 30 - 120
     font(24, 700)
     ctx.fillStyle = COLORS.text
-    ctx.fillText(card.activitySummary, PAD, bottom + 48)
-    legend(ctx, CARD_WIDTH - PAD - 5 * 30 - 120, bottom + 26, 24, font, card)
+    ctx.fillText(clip(ctx, card.activitySummary, legendX - PAD - 16), PAD, bottom + 48)
+    legend(ctx, legendX, bottom + 26, 24, font, card)
     return bottom + 48
 }
 
@@ -429,7 +437,7 @@ const spaced = text => [...String(text)].join(' ')
  * closing punctuation with the character before it), other scripts between words.
  */
 export function wrap(ctx, text, width) {
-    const cjk = '⺀-鿿豈-﫿＀-￯　-〿'
+    const cjk = '\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF'
     const tokens = String(text).match(new RegExp(`[${cjk}][、。，．,.!?！？：；」』）)\\]】]*|[^\\s${cjk}]+\\s*|\\s+`, 'g')) ?? []
     const lines = []
     let current = ''
