@@ -10,14 +10,14 @@
   examples in `deploy/` (Caddy HTTPS, verified-digest updates).
 
 ## Next step
-- Public repo (tag ruleset, signed GHCR releases). Deployed v0.2.0 to the user's VPS as a public test (HTTPS, no password, noindex):
-  container healthy, Caddy site live, systemd timer installed (every 15 min, first
-  run exit 0). The user bound a Cred on the live site without problems. Server facts
-  are only in the user's local server-ops log.
-- Now: three ways to get a Cred (paste / QR / official-site token). Chosen: token via a
-  console snippet on ak.hypergryph.com; QR via a server relay plus a Shumei-SDK dId
-  sidecar (SDK fetched at run time, sha256-pinned, never in this repo). Waiting on the
-  user's test: does generate_cred_by_code work without dId (decides the sidecar).
+- Public repo (tag ruleset, signed GHCR releases). v0.2.0 deployed as a public test
+  (HTTPS, no password, noindex), update timer every 15 min; Cred binding works live.
+  Server facts are only in the user's local server-ops log.
+- Now: three binding methods implemented, uncommitted: paste Cred; QR via a stateless
+  relay (`src/qr-relay.js`, `/api/qr/*`, no Shumei SDK: the cred exchange works
+  without dId); official-site console snippet (`buildTokenSnippet`). Own QR encoder
+  `src/public/qr-code.js`. T3 review round 1 running. Next: apply it, merge its text
+  draft into strings.js, commit; the user tests a real scan after a release.
 - Later: text review of `grid.*` strings; push local doc commits.
 
 ## Known broken / left alone
