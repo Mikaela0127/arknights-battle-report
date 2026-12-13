@@ -10,13 +10,13 @@
   `/api/vault`; "Recovery-code backup as built" in `docs/accounts-and-data.md`).
 - Live since 2026-12-13 (run 49165720193): anonymous calibration upload + consent card
   (`src/public/calibration.js`, `src/calibration-*.js`, `/api/calibration`; schema 1 in
-  `docs/accounts-and-data.md` §8). Off on the server: no CALIBRATION_DIR yet, so the
-  route answers 503 and the page says it is not collecting.
+  `docs/accounts-and-data.md` §8). Enabled on the server (CALIBRATION_DIR on the /data
+  volume); no rows yet.
 
 ## Next step
-- With the owner's approval, add `CALIBRATION_DIR: /data/calibration` to the server
-  compose (as in `deploy/compose.yml`), recreate, then POST/DELETE a test row.
-- Later: offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8).
+- Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8):
+  read the calibration file, recompute anchors every 3 players until 30.
+- Remove the merged worktree `.claude/worktrees/calib-main` and `wf/20261213-calib/*` (ask first).
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
@@ -25,14 +25,11 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Approve the server change that turns calibration on (CALIBRATION_DIR).
 
 ## Last verified
 - 2026-12-13: `docker build -t arknights-battle-report:dev src`, preview `battle-report-dev`:
   backup create, restore, clear, turn off locally, delete; role pick; 375 px.
 - 2026-12-13: run 49140795431 passed; backups enabled on the server (volume + VAULT_DIR);
   live `/api/vault` create, read, delete with a random id: 200, 200, 200, then 404.
-- 2026-12-13: `(cd src && npm test)` 121/121; run 49165720193 passed; live `calibration.js`
-  200 and `POST /api/calibration` 503 (feature off).
-- The calibration worktree `.claude/worktrees/calib-main` and the `wf/20261213-calib/*` branches
-  are merged and can be removed (ask first).
+- 2026-12-13: `(cd src && npm test)` 121/121; run 49165720193 passed; live
+  `/api/calibration` with a random secret: POST 200, DELETE deleted:true, cross-site 403.
