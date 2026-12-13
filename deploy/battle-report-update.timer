@@ -1,10 +1,11 @@
 [Unit]
-Description=Check for a new battle report release every 15 minutes
+Description=Check for a new battle report release every 2 minutes
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=15min
-RandomizedDelaySec=60
+OnUnitInactiveSec=2min
+AccuracySec=5s
+RandomizedDelaySec=20
 
 [Install]
 WantedBy=timers.target

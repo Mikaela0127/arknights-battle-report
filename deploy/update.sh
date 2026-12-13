@@ -1,6 +1,6 @@
 #!/bin/sh
-# Deploy the latest release if it is new, newer than what runs, signed by this
-# repository's release workflow, and healthy; otherwise keep (or roll back to) the old
+# Deploy the latest release if it is new, signed by this repository's release workflow
+# from main by a push, a higher build than what runs, and healthy; otherwise keep (or roll back to) the old
 # one. Run as a non-root user in the docker group, from a folder only that user can
 # write. Needs docker compose >= 2.24 and flock; cosign runs from its image, pinned by
 # digest. A compose.override.yml beside compose.yml (e.g. to join a reverse proxy's
@@ -8,7 +8,7 @@
 # and is written only after a healthy deploy; .failed holds a digest never to retry.
 set -eu
 REPO=ghcr.io/mikaela0127/arknights-battle-report
-IDENTITY='^https://github\.com/Mikaela0127/arknights-battle-report/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+IDENTITY='^https://github\.com/Mikaela0127/arknights-battle-report/\.github/workflows/release\.yml@refs/heads/main$'
 ISSUER=https://token.actions.githubusercontent.com
 COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 # v3.1.6
 
@@ -36,27 +36,22 @@ if [ "$new" = "$failed" ]; then echo "skip $new: failed before" >&2; exit 1; fi
 
 docker run --rm --cap-drop ALL --security-opt no-new-privileges:true "$COSIGN_IMAGE" verify \
     --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" \
-    --certificate-github-workflow-repository Mikaela0127/arknights-battle-report "$new" >/dev/null
+    --certificate-github-workflow-repository Mikaela0127/arknights-battle-report \
+    --certificate-github-workflow-trigger push "$new" >/dev/null
 
-# Never move backwards; the version label is inside the verified digest.
-label() {
-    v="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1")"
-    case "$v" in *[!0-9.]* | "" | .* | *. | *..*) echo "bad version label on $1" >&2; return 1 ;; esac
-    [ "$(printf '%s' "$v" | tr -cd . | wc -c)" -eq 2 ] || { echo "bad version label on $1" >&2; return 1; }
-    printf '%s\n' "$v"
-}
-new_v="$(label "$new")"
+# Never move backwards. The release.build label (run number * 100 + attempt) is inside
+# the verified digest. An image from before build numbers (a tag release) has none and
+# may be replaced by any verified build; a malformed number stops the run.
+build() { docker image inspect --format '{{index .Config.Labels "release.build"}}' "$1"; }
+number() { case "$1" in "" | *[!0-9]* | 0*) return 1 ;; esac; [ "${#1}" -le 9 ]; }
+new_b="$(build "$new")"
+number "$new_b" || { echo "bad build number on $new" >&2; exit 1; }
 if [ -n "$old" ]; then
     docker image inspect "$old" >/dev/null 2>&1 || docker pull --quiet "$old" >/dev/null
-    old_v="$(label "$old")"
-    IFS=. read -r n1 n2 n3 <<VERSION
-$new_v
-VERSION
-    IFS=. read -r o1 o2 o3 <<VERSION
-$old_v
-VERSION
-    if ! { [ "$n1" -gt "$o1" ] || { [ "$n1" -eq "$o1" ] && { [ "$n2" -gt "$o2" ] || { [ "$n2" -eq "$o2" ] && [ "$n3" -gt "$o3" ]; }; }; }; }; then
-        echo "refuse $new ($new_v): not newer than $old_v" >&2; exit 1
+    old_b="$(build "$old")"
+    if [ -n "$old_b" ]; then
+        number "$old_b" || { echo "bad build number on $old" >&2; exit 1; }
+        [ "$new_b" -gt "$old_b" ] || { echo "refuse $new (build $new_b): not newer than build $old_b" >&2; exit 1; }
     fi
 fi
 
@@ -73,5 +68,5 @@ if ! IMAGE="$new" docker compose up -d --wait --wait-timeout 120; then
 fi
 printf 'IMAGE=%s\n' "$new" > .env.next && mv .env.next .env
 rm -f .failed
-docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/Mikaela0127/arknights-battle-report" >/dev/null ||
+docker image prune -af --filter "label=org.opencontainers.image.source=https://github.com/Mikaela0127/arknights-battle-report" >/dev/null ||
     echo "warning: image prune failed" >&2

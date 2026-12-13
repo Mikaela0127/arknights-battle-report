@@ -40,8 +40,10 @@ for the server and `node --test`. Runs in Docker.
 - Public GitHub repo (MIT), commits under the GitHub noreply address. Push only when the
   user asks; before any push the user-level security review applies. Never commit real
   deploy values (domain, server paths, password hashes): `deploy/` holds examples only.
-- Releases: a `v*.*.*` tag makes `.github/workflows/release.yml` test and publish the
-  image to GHCR (`:version`, `:release`); the user's server pulls `:release` itself.
+- Releases: every push to `main` that touches `src/` or the workflow makes
+  `.github/workflows/release.yml` test and publish the image to GHCR (`:build-N`,
+  `:release`), so a push is a deploy; `v*.*.*` tags are plain markers. The user's
+  server pulls `:release` itself every 2 minutes.
   The deployment is a public test since 2026-12-13 (HTTPS, no password, noindex): each
   visitor's Cred stays in their own browser; the server serves static files and the
   stateless login relay (account tokens pass through it, Creds never do).

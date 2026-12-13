@@ -44,16 +44,18 @@ so anything other than localhost must be served over HTTPS.
 
 ## Releases and deployment
 
-Tagging a version (`v1.2.3`; push one tag and let its run finish before the next) runs the tests, publishes the image to
-`ghcr.io/mikaela0127/arknights-battle-report` as `:1.2.3`, signs it with cosign
-(keyless, bound to this repository's release workflow and tag) and moves `:release` to
-it when it is the highest version. Pushing to `main` deploys nothing.
+Every push to `main` that changes the app (`src/`) or the release workflow runs the
+tests, publishes the image to `ghcr.io/mikaela0127/arknights-battle-report` as
+`:build-N` (N grows with every run and re-run, and is kept as a label in the image),
+signs it with cosign (keyless, bound to this repository's release workflow, `main` and
+a push) and moves `:release` to it unless `main` has newer app changes, which their own
+run deploys. Version tags (`v1.2.3`) are plain git markers.
 
 `deploy/` holds deployment examples: a compose file that runs a pinned digest, a Caddy
 site with HTTPS (and an optional password), and a systemd timer whose `update.sh`
-pulls `:release`, deploys it only if the signature verifies, and rolls back if the new
-container is not healthy; it never moves to an older version or retries a digest that
-failed. It verifies with a digest-pinned cosign image. Run it as a
+pulls `:release` every 2 minutes, deploys it only if the signature verifies (signed
+from `main`), and rolls back if the new container is not healthy; it never moves to a
+lower build number or retries a digest that failed. It verifies with a digest-pinned cosign image. Run it as a
 non-root user in the docker group, from a folder only that user can write. The GHCR package must be public for an anonymous pull.
 
 ## Notes
