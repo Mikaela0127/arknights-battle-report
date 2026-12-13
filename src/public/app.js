@@ -859,19 +859,58 @@ function forgetVault() {
     renderBackup()
 }
 
-/** Adds an archive object (from a backup) to this browser's archive. */
-async function mergeBackup(data) {
-    const { roles, matches, resources } = parseArchive(data)
+/** A pulled backup's contents. A blob that fails to decrypt or parse is 'corrupt'. */
+async function openBackup(current, remote) {
+    try {
+        return parseArchive(await unseal(current, remote.bytes))
+    } catch {
+        throw Object.assign(new Error('corrupt'), { kind: 'corrupt' })
+    }
+}
+
+/** Adds a backup's contents to this browser's archive; returns how many matches were new. */
+async function mergeBackup({ roles, matches, resources }) {
     const added = await state.archive.putMatches(matches)
     await state.archive.putRoles(roles)
     await state.archive.putResources(resources)
     return added
 }
 
+const counts = ({ roles, matches, resources }) => `${roles.length}/${matches.length}/${resources.length}`
+
 /**
- * Pulls the backup, merges it into this browser, then uploads the merged archive.
- * Another browser writing in between makes the upload fail its version check, so it
- * starts over from the newer backup. A backup that cannot be read is never overwritten.
+ * Uploads this browser's archive, unless the backup already holds all of it: after the
+ * merge the archive contains the backup, so equal counts mean nothing is missing there.
+ * Returns false when another browser wrote first (the version check failed).
+ */
+async function pushIfNeeded(current, remoteArchive, etag) {
+    const dump = await state.archive.dump()
+    if (remoteArchive && counts(dump) === counts(remoteArchive)) return true
+    const local = buildExport(dump, Date.now())
+    let sealed = await seal(current, local)
+    // Game metadata can be fetched again; matches cannot. Drop it before failing.
+    if (sealed.length > MAX_SEALED) sealed = await seal(current, { ...local, resources: [] })
+    if (sealed.length > MAX_SEALED) throw Object.assign(new Error('size'), { kind: 'size' })
+    try {
+        await vaultApi.push(current.id, sealed, etag)
+        return true
+    } catch (error) {
+        if (error?.kind === 'conflict') return false
+        throw error
+    }
+}
+
+async function refreshAfterMerge() {
+    await loadStoredRoles()
+    renderAccountButton()
+    await refreshArchiveView()
+}
+
+/**
+ * Pulls the backup, merges it into this browser, then uploads the merged archive if the
+ * backup lacks anything. Another browser writing in between makes the upload fail its
+ * version check, so it starts over from the newer backup. A backup that cannot be read
+ * is never overwritten.
  */
 async function backupNow({ quiet = false } = {}) {
     if (!vault || !state.archive) return
@@ -884,46 +923,34 @@ async function backupNow({ quiet = false } = {}) {
     showError('backup-error', '')
     if (!quiet) $('backup-status').textContent = t('backup.running')
     let added = 0
+    let merged = false
     try {
         for (let attempt = 0; ; attempt++) {
             const remote = await vaultApi.pull(current.id)
             if (vault !== current) return
-            let etag = ''
-            if (remote) {
-                let data
-                try {
-                    data = await unseal(current, remote.bytes)
-                } catch {
-                    throw Object.assign(new Error('corrupt'), { kind: 'corrupt' })
-                }
-                added += await mergeBackup(data)
-                etag = remote.etag
+            const remoteArchive = remote ? await openBackup(current, remote) : null
+            if (remoteArchive) {
+                added += await mergeBackup(remoteArchive)
+                merged = true
             }
-            const local = buildExport(await state.archive.dump(), Date.now())
-            let sealed = await seal(current, local)
-            // Game metadata can be fetched again; matches cannot. Drop it before failing.
-            if (sealed.length > MAX_SEALED) sealed = await seal(current, { ...local, resources: [] })
-            if (sealed.length > MAX_SEALED) throw Object.assign(new Error('size'), { kind: 'size' })
-            try {
-                await vaultApi.push(current.id, sealed, etag)
-                break
-            } catch (error) {
-                if (error?.kind !== 'conflict' || attempt >= 2) throw error
-            }
+            if (await pushIfNeeded(current, remoteArchive, remote?.etag ?? '')) break
+            if (attempt >= 2) throw Object.assign(new Error('conflict'), { kind: 'conflict' })
         }
         storage.set(VAULT_AT_KEY, String(Date.now()))
         // A quiet run with nothing new leaves the line as it is (it may hold a restore result).
         if (added) $('backup-status').textContent = t('backup.doneAdded', { added })
         else if (!quiet) $('backup-status').textContent = t('backup.done')
     } catch (error) {
-        $('backup-status').textContent = ''
-        showError('backup-error', vaultErrorText(error))
+        // An automatic run while offline or rate-limited stays silent; it runs again later.
+        if (!quiet || !['network', 'busy'].includes(error?.kind)) {
+            $('backup-status').textContent = ''
+            showError('backup-error', vaultErrorText(error))
+        }
     } finally {
-        setBusy(false)
-        if (added) {
-            await loadStoredRoles()
-            renderAccountButton()
-            await refreshArchiveView()
+        try {
+            if (merged) await refreshAfterMerge()
+        } finally {
+            setBusy(false)
         }
     }
 }
@@ -961,36 +988,35 @@ async function restoreBackup() {
     setBusy(true) // before the first await, so a second click does nothing
     showError('backup-error', '')
     $('backup-status').textContent = t('backup.restoring')
+    let restored = false
     try {
         const opened = await openVault($('backup-code-input').value)
             .catch(() => { throw Object.assign(new Error('crypto'), { kind: 'unavailable' }) })
         if (!opened) throw Object.assign(new Error('format'), { kind: 'format' })
         const remote = await vaultApi.pull(opened.id)
         if (!remote) throw Object.assign(new Error('none'), { kind: 'notFound' })
-        let data
-        try {
-            data = await unseal(opened, remote.bytes)
-        } catch {
-            throw Object.assign(new Error('corrupt'), { kind: 'corrupt' })
-        }
-        const added = await mergeBackup(data)
+        const archive = await openBackup(opened, remote)
+        const added = await mergeBackup(archive)
         vault = opened
         storage.set(VAULT_KEY, opened.code)
-        storage.set(VAULT_AT_KEY, String(Date.now()))
+        storage.remove(VAULT_AT_KEY)
+        restored = true
         $('backup-code-input').value = ''
         $('backup-restore').hidden = true
         $('backup-status').textContent = t('backup.restored', { added })
+        // Matches only this browser had go into the backup too; a conflict retries later.
+        if (await pushIfNeeded(opened, archive, remote.etag)) storage.set(VAULT_AT_KEY, String(Date.now()))
+        else backupQueued = true
     } catch (error) {
-        $('backup-status').textContent = ''
+        if (!restored) $('backup-status').textContent = ''
         showError('backup-error', vaultErrorText(error))
     } finally {
-        setBusy(false)
+        try {
+            if (restored) await refreshAfterMerge()
+        } finally {
+            setBusy(false)
+        }
     }
-    await loadStoredRoles()
-    renderAccountButton()
-    await refreshArchiveView()
-    // Anything only this browser had goes into the backup too.
-    if (vault) await backupNow({ quiet: true })
 }
 
 async function deleteBackup() {
@@ -1091,7 +1117,8 @@ async function start() {
     })
     $('backup-restore-open').addEventListener('click', () => {
         $('backup-restore').hidden = !$('backup-restore').hidden
-        if (!$('backup-restore').hidden) $('backup-code-input').focus()
+        if ($('backup-restore').hidden) $('backup-code-input').value = ''
+        else $('backup-code-input').focus()
     })
     $('backup-restore-button').addEventListener('click', () => void restoreBackup())
     $('backup-code-input').addEventListener('keydown', event => {
@@ -1103,8 +1130,8 @@ async function start() {
     $('backup-now').addEventListener('click', () => void backupNow())
     $('backup-show').addEventListener('click', () => {
         const shown = $('backup-shown-code')
-        shown.textContent = vault?.code ?? ''
         shown.hidden = !shown.hidden
+        shown.textContent = shown.hidden ? '' : vault?.code ?? ''
     })
     $('backup-delete').addEventListener('click', () => void deleteBackup())
     $('backup-forget').addEventListener('click', forgetBackup)

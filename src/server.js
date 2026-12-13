@@ -155,13 +155,16 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, now = 
         const id = String(req.headers['x-vault-id'] ?? '')
         if (!VAULT_ID.test(id)) return reply(400, { error: 'id' })
         if (!vaults) return reply(503, { error: 'unavailable' })
-        if (method === 'GET' ? req.headers['sec-fetch-site'] === 'cross-site' : !sameOrigin(req)) return reply(403, { error: 'origin' })
+        const site = req.headers['sec-fetch-site']
+        const foreign = (site && site !== 'same-origin') || (req.headers.origin !== undefined && !sameOrigin(req))
+        if (method === 'GET' ? foreign : !sameOrigin(req)) return reply(403, { error: 'origin' })
         if (method === 'PUT' && req.headers['content-type'] !== 'application/octet-stream') return reply(415, { error: 'type' })
+        // Checked before the rate limits, so a full server does not use up a client's quota.
+        if (vaultSlots[method] >= vaultCaps[method]) return reply(429, { error: 'busy' })
         const creating = method === 'PUT' && req.headers['if-none-match'] === '*'
         if (!allowed(req, method === 'GET' ? 'vaultRead' : 'vaultWrite') || (creating && !allowed(req, 'vaultCreate'))) {
             return reply(429, { error: 'busy' })
         }
-        if (vaultSlots[method] >= vaultCaps[method]) return reply(429, { error: 'busy' })
         // The slot is released once the reply has gone out or the socket closed; a reply
         // that takes longer than VAULT_REPLY_MS is cut off.
         vaultSlots[method]++

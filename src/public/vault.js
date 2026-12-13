@@ -92,9 +92,30 @@ export async function deriveVault(seed) {
     return { id, key }
 }
 
+const MAX_PLAIN = 64 * 1024 * 1024 // a backup from someone else's code must not exhaust the tab
+
 async function gzip(bytes, direction) {
     const stream = new Blob([bytes]).stream().pipeThrough(direction === 'in' ? new CompressionStream('gzip') : new DecompressionStream('gzip'))
-    return new Uint8Array(await new Response(stream).arrayBuffer())
+    const reader = stream.getReader()
+    const parts = []
+    let size = 0
+    for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        size += value.length
+        if (size > MAX_PLAIN) {
+            await reader.cancel()
+            throw new Error('vault too large')
+        }
+        parts.push(value)
+    }
+    const out = new Uint8Array(size)
+    let offset = 0
+    for (const part of parts) {
+        out.set(part, offset)
+        offset += part.length
+    }
+    return out
 }
 
 // Binds the format byte and the vault id to the ciphertext.
