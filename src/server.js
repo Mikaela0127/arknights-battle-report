@@ -1,13 +1,17 @@
 // Server for the page: static files from src/public, the login relay (qr-relay.js) under
-// /api/qr/ and /api/token/, and, when VAULT_DIR is set, encrypted recovery-code backups
-// (vault-store.js) under /api/vault. No logs of requests, no third-party dependencies.
-// Every Skland call with a Cred happens in the player's browser.
+// /api/qr/ and /api/token/, when VAULT_DIR is set, encrypted recovery-code backups
+// (vault-store.js) under /api/vault, and, when CALIBRATION_DIR is set, opt-in anonymous
+// calibration summaries (calibration-store.js, checked by calibration-validate.js) under
+// /api/calibration. No logs of requests, no third-party dependencies. Every Skland call
+// with a Cred happens in the player's browser.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { RelayError, clientAddress, createLimiter, createQrRelay, rateKey } from './qr-relay.js'
 import { VAULT_ID, VaultError, createVaultStore } from './vault-store.js'
+import { CalibrationError, createCalibrationStore } from './calibration-store.js'
+import { SECRET, validatePayload } from './calibration-validate.js'
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), 'public')
 const host = process.env.HOST || '127.0.0.1'
@@ -57,13 +61,13 @@ const MINUTE = 60_000
 const TOO_LARGE = Symbol('too large')
 
 /** Reads a small JSON body: the value, TOO_LARGE, or null if it is not JSON. */
-async function readJson(req) {
+async function readJson(req, max = MAX_BODY) {
     let size = 0
     const chunks = []
     // destroyOnReturn: false keeps the socket for the 413 reply when we stop early.
     for await (const chunk of req.iterator({ destroyOnReturn: false })) {
         size += chunk.length
-        if (size > MAX_BODY) return TOO_LARGE
+        if (size > max) return TOO_LARGE
         chunks.push(chunk)
     }
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') } catch { return null }
@@ -99,12 +103,18 @@ const VAULT_MAX_BLOB = 1024 * 1024
 const VAULT_MAX_READS = 6
 const VAULT_MAX_WRITES = 3
 const VAULT_REPLY_MS = 60_000
+const CALIBRATION_MAX_BODY = 4096
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /**
  * vaults: a store from createVaultStore, or null when this server keeps no backups
- * (every /api/vault call then answers 503).
+ * (every /api/vault call then answers 503). calibration: a store from
+ * createCalibrationStore, or null when this server keeps no calibration data (every
+ * /api/calibration call then answers 503).
  */
-export function createAppServer({ relay = createQrRelay(), vaults = null, now = Date.now } = {}) {
+export function createAppServer({ relay = createQrRelay(), vaults = null, calibration = null, now = Date.now } = {}) {
     const limits = {
         start: [createLimiter({ limit: 6, windowMs: MINUTE, now }), createLimiter({ limit: 60, windowMs: MINUTE, now })],
         check: [createLimiter({ limit: 90, windowMs: MINUTE, now }), createLimiter({ limit: 1200, windowMs: MINUTE, now })],
@@ -116,7 +126,13 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, now = 
             createLimiter({ limit: 60, windowMs: 60 * MINUTE, now })],
         // New vaults take disk space for 180 days, so one client may make only a few a day.
         vaultCreate: [createLimiter({ limit: 3, windowMs: 60 * MINUTE, now }), createLimiter({ limit: 120, windowMs: 60 * MINUTE, now }),
-            createLimiter({ limit: 6, windowMs: 24 * 60 * MINUTE, now })]
+            createLimiter({ limit: 6, windowMs: 24 * 60 * MINUTE, now })],
+        // A browser uploads at most weekly. Deletes have their own budget, so recent
+        // uploads never stand in the way of withdrawing.
+        calibrationPut: [createLimiter({ limit: 3, windowMs: HOUR, now }), createLimiter({ limit: 300, windowMs: HOUR, now }),
+            createLimiter({ limit: 10, windowMs: DAY, now })],
+        calibrationDelete: [createLimiter({ limit: 3, windowMs: HOUR, now }), createLimiter({ limit: 300, windowMs: HOUR, now }),
+            createLimiter({ limit: 10, windowMs: DAY, now })]
     }
     let inFlight = 0
     const vaultSlots = { GET: 0, PUT: 0, DELETE: 0 }
@@ -196,6 +212,42 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, now = 
         }
     }
 
+    /**
+     * POST /api/calibration {secret, payload} replaces the slot's row; DELETE
+     * /api/calibration {secret} removes it. The secret travels in the body, never the
+     * URL, and only its SHA-256 is kept. Nothing about the request is logged or stored.
+     */
+    async function calibrationRoute(req, res) {
+        const reply = (status, body, extra) => replyJson(res, status, body, extra)
+        const method = req.method
+        if (method !== 'POST' && method !== 'DELETE') {
+            res.writeHead(405, { Allow: 'POST, DELETE', ...securityHeaders }).end()
+            return
+        }
+        if (!calibration) return reply(503, { error: 'unavailable' })
+        if (!sameOrigin(req)) return reply(403, { error: 'origin' })
+        if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return reply(415, { error: 'type' })
+        if (!allowed(req, method === 'POST' ? 'calibrationPut' : 'calibrationDelete')) return reply(429, { error: 'busy' })
+        let body = null
+        try { body = await readJson(req, CALIBRATION_MAX_BODY) } catch { /* client went away mid-request */ }
+        if (body === TOO_LARGE) {
+            res.once('finish', () => req.destroy()) // stop reading the rest of the body
+            return reply(413, { error: 'body' }, { Connection: 'close' })
+        }
+        if (!isRecord(body)) return reply(400, { error: 'body' })
+        if (method === 'POST' && (Object.keys(body).length !== 2 || !Object.hasOwn(body, 'payload'))) return reply(400, { error: 'body' })
+        if (typeof body.secret !== 'string' || !SECRET.test(body.secret)) return reply(400, { error: 'secret' })
+        try {
+            if (method === 'DELETE') return reply(200, { deleted: await calibration.delete(body.secret) })
+            if (!validatePayload(body.payload)) return reply(400, { error: 'payload' })
+            await calibration.put(body.secret, body.payload)
+            return reply(200, { ok: true })
+        } catch (error) {
+            if (res.destroyed || res.writableEnded) return // the client went away mid-request
+            return error instanceof CalibrationError ? reply(error.status, { error: error.reason }) : reply(500, { error: 'internal' })
+        }
+    }
+
     async function api(req, res, action) {
         const reply = (status, body, extra) => replyJson(res, status, body, extra)
         if (req.method !== 'POST') {
@@ -234,6 +286,7 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, now = 
         if (path === '/api/qr/check') return api(req, res, 'check').catch(() => res.destroy())
         if (path === '/api/token/exchange') return api(req, res, 'token').catch(() => res.destroy())
         if (path === '/api/vault') return vault(req, res).catch(() => res.destroy())
+        if (path === '/api/calibration') return calibrationRoute(req, res).catch(() => res.destroy())
         if (req.method !== 'GET' && req.method !== 'HEAD') {
             res.writeHead(405, { Allow: 'GET, HEAD', ...securityHeaders }).end()
             return
@@ -269,6 +322,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         void sweep()
         setInterval(sweep, 6 * 60 * MINUTE).unref()
     }
-    createAppServer({ vaults }).listen(port, host, () =>
-        console.log(`listening on http://${host}:${port}${vaults ? ', backups on' : ''}`))
+    let calibration = null
+    if (process.env.CALIBRATION_DIR) {
+        calibration = await createCalibrationStore({ dir: process.env.CALIBRATION_DIR })
+        const sweep = () => calibration.sweep().catch(() => {})
+        void sweep()
+        setInterval(sweep, 6 * 60 * MINUTE).unref()
+    }
+    createAppServer({ vaults, calibration }).listen(port, host, () =>
+        console.log(`listening on http://${host}:${port}${vaults ? ', backups on' : ''}${calibration ? ', calibration on' : ''}`))
 }
