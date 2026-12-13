@@ -33,6 +33,7 @@
 - Approve the server compose change for backups (a push deploys).
 
 ## Last verified
-- 2026-12-13: `(cd src && npm test)` 79/79. At 127.0.0.1:3001 with a `/data` volume:
-  backup create, restore with typos, clear, turn off locally, delete; role pick; 375 px.
+- 2026-12-13: `(cd src && npm test)` 79/79; then `docker build -t arknights-battle-report:dev src` and
+  preview `battle-report-dev` (adds the `/data` volume and `VAULT_DIR`): backup create,
+  restore with typos, clear, turn off locally, delete; role pick; 375 px.
 - 2026-12-13: run 49069330472 passed; live site serves `slider.js` (HTTP 200).
