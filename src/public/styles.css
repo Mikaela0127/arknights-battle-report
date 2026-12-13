@@ -76,8 +76,10 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 .brand { margin: 0; font-size: 1.1rem; letter-spacing: 0.02em; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Quiet controls sit on the grey control surface, as on the owner's site. */
-button.ghost { background: var(--control); color: var(--text); border-color: transparent; }
-button.ghost:hover { background: color-mix(in srgb, var(--control-selected) 55%, var(--control)); }
+button.ghost, a.button.ghost { background: var(--control); color: var(--text); border-color: transparent; }
+button.ghost:hover, a.button.ghost:hover { background: color-mix(in srgb, var(--control-selected) 55%, var(--control)); }
+a.github-link { display: inline-flex; align-items: center; gap: 6px; height: 34px; }
+.github-mark { width: 16px; height: 16px; fill: currentColor; flex: none; }
 #theme-button[aria-pressed="true"] { background: var(--control-selected); color: var(--accent-strong); }
 label.button:has(+ input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .icon-button { width: 34px; height: 34px; padding: 0; font-size: 1.05rem; line-height: 1; }
@@ -184,10 +186,6 @@ select { font: inherit; padding: 5px 10px; border-radius: 10px; border: 1px soli
 
 
 footer { max-width: 1040px; margin: 0 auto 32px; padding: 0 16px; color: var(--muted); font-size: 0.85rem; }
-footer a { color: inherit; text-decoration: none; border-bottom: 1px dashed currentColor; }
-footer a:hover { color: var(--accent); }
-footer a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
-.footer-links { margin-top: 4px; }
 
 /* ---------- report ---------- */
 .report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
@@ -348,6 +346,9 @@ footer a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; b
     .brand { font-size: 1rem; }
     .top button, .top .button { padding: 5px 10px; }
     .top .icon-button, .top .account-cta.bound { padding: 0; }
+    /* Icon only: the same square as the theme button. */
+    .top .github-link { width: 34px; padding: 0; justify-content: center; }
+    .github-text { display: none; }
     /* Menus become a sheet across the screen, whatever the scroll position. */
     .menu { inset: 8px 8px auto 8px; width: auto; max-height: calc(100dvh - 16px); padding: 14px; }
     main { margin: 12px auto; padding: 0 8px; gap: 12px; }
