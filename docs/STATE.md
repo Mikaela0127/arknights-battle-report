@@ -10,10 +10,14 @@
   examples in `deploy/` (Caddy HTTPS, verified-digest updates).
 
 ## Next step
-- Public test deployment (HTTPS, noindex); server facts only in the local ops log.
-- Deploy on push is live: every push to main touching `src/` or the workflow builds,
+- Public test site; server facts only in the local ops log. Deploy on push: every push to main touching `src/` or the workflow builds,
   signs and moves :release (build = run*100+attempt); `deploy/update.sh` refuses lower
   builds. build-501 (30-day default, sliding pills `src/public/slider.js`) is serving.
+- Footer links the GitHub repo (local commit, not pushed).
+- Designing accounts, server storage and an opt-in calibration upload with consent:
+  first draft `docs/accounts-and-data.md` (brief: `docs/accounts-and-data-brief.md`).
+  Next: compare with the second draft, merge, review the result, then put the
+  decisions in its section 7 to the user. No code until the user decides.
 - The 2-minute timer is installed. Next: a `git push` of an app change should
   reach the site within ~7 min; check with `gh run list --workflow release.yml -L 1`.
 
