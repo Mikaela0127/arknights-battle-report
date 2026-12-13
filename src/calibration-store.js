@@ -6,7 +6,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open, readFile, readdir, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { SECRET, validatePayload } from './calibration-validate.js'
+import { SECRET, canonicalPayload, validatePayload } from './calibration-validate.js'
 
 const FILE = 'calibration.json'
 const SLOT = /^[0-9a-f]{64}$/
@@ -31,7 +31,8 @@ const monthIndex = month => {
  * Opens (and creates) the calibration folder and loads the map. All changes go through
  * one queue, so two requests never write at once, and each write lands whole (temp
  * file, fsync, rename). A file that cannot be read as a map is an error, never
- * silently replaced.
+ * silently replaced; a row in it without a valid slot and month cannot expire, so it
+ * is dropped on load and gone at the next write.
  */
 export async function createCalibrationStore({ dir, maxSlots = 5000, retentionMonths = 6, now = Date.now }) {
     await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -49,7 +50,7 @@ export async function createCalibrationStore({ dir, maxSlots = 5000, retentionMo
         const saved = JSON.parse(text)
         if (saved === null || typeof saved !== 'object' || Array.isArray(saved)) throw new Error(`${FILE} is not a map`)
         for (const [slot, row] of Object.entries(saved)) {
-            if (SLOT.test(slot) && row && typeof row === 'object' && MONTH.test(String(row.month))) {
+            if (SLOT.test(slot) && row && typeof row === 'object' && typeof row.month === 'string' && MONTH.test(row.month)) {
                 rows.set(slot, { month: row.month, payload: row.payload })
             }
         }
@@ -67,7 +68,8 @@ export async function createCalibrationStore({ dir, maxSlots = 5000, retentionMo
     }
 
     async function save() {
-        const data = JSON.stringify(Object.fromEntries(rows))
+        // Sorted by slot, so the file does not show the order rows were written in.
+        const data = JSON.stringify(Object.fromEntries([...rows].sort(([a], [b]) => (a < b ? -1 : 1))))
         const temp = join(dir, `${FILE}.tmp-${randomBytes(6).toString('hex')}`)
         const handle = await open(temp, 'wx', 0o600)
         try {
@@ -104,7 +106,7 @@ export async function createCalibrationStore({ dir, maxSlots = 5000, retentionMo
             const slot = slotFor(secret)
             if (!validatePayload(payload)) throw new CalibrationError(400, 'payload')
             if (!rows.has(slot) && rows.size >= maxSlots) throw new CalibrationError(507, 'full')
-            await commit(slot, { month: monthOf(now()), payload: JSON.parse(JSON.stringify(payload)) })
+            await commit(slot, { month: monthOf(now()), payload: canonicalPayload(payload) })
         }),
 
         /** Deletes the secret's row; true if there was one. */

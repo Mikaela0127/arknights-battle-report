@@ -85,6 +85,28 @@ test('sweep removes rows written retentionMonths or more calendar months ago', a
     assert.deepEqual(store.stats(), { slots: 0 })
 })
 
+test('the file is sorted by slot and keeps the payload snapped to its rounding', async t => {
+    const dir = await tempDir(t)
+    const store = await createCalibrationStore({ dir })
+    for (const secret of [SECRET_C, SECRET_A, SECRET_B]) await store.put(secret, payload())
+    const keys = Object.keys(await readMap(dir))
+    assert.deepEqual(keys, [...keys].sort())
+    const noisy = payload()
+    noisy.results = { cleared: 0.1 + 0.8, interrupted: 0.1, unknown: 0 }
+    await store.put(SECRET_A, noisy)
+    assert.equal((await readMap(dir))[sha256(SECRET_A)].payload.results.cleared, 0.9)
+})
+
+test('reopening drops rows without a valid month', async t => {
+    const dir = await tempDir(t)
+    await writeFile(join(dir, 'calibration.json'), JSON.stringify({
+        [sha256(SECRET_A)]: { month: '2026-12', payload: payload() },
+        [sha256(SECRET_B)]: { month: ['2026-12'], payload: payload() },
+        [sha256(SECRET_C)]: { month: '2026-13', payload: payload() }
+    }))
+    assert.deepEqual((await createCalibrationStore({ dir })).stats(), { slots: 1 })
+})
+
 test('reopening keeps rows, removes leftover temp files and refuses a corrupt file', async t => {
     const dir = await tempDir(t)
     const store = await createCalibrationStore({ dir })
@@ -168,9 +190,17 @@ test('API: origin, method, type, size and body checks', async t => {
 test('API: bad bodies and payloads are 400', async t => {
     const calibration = await createCalibrationStore({ dir: await tempDir(t) })
     const { call } = await serve(t, { calibration })
-    assert.deepEqual(await (await call('POST', 'not json')).json(), { error: 'body' })
-    assert.deepEqual(await (await call('POST', { secret: SECRET_A, payload: payload(), uid: '1' })).json(), { error: 'body' })
-    assert.deepEqual(await (await call('POST', { secret: SECRET_A, payload: { ...payload(), uid: '1' } })).json(), { error: 'payload' })
+    // Each request from its own client (loopback trusts X-Forwarded-For), so the
+    // per-client limit stays out of the way.
+    let client = 0
+    const error = async (method, body) =>
+        (await (await call(method, body, { 'X-Forwarded-For': `203.0.113.${++client}` })).json()).error
+    assert.equal(await error('POST', 'not json'), 'body')
+    assert.equal(await error('POST', { secret: SECRET_A, payload: payload(), uid: '1' }), 'body')
+    assert.equal(await error('POST', { payload: payload(), uid: '1' }), 'body')
+    assert.equal(await error('POST', { secret: SECRET_A, payload: { ...payload(), uid: '1' } }), 'payload')
+    assert.equal(await error('DELETE', { secret: SECRET_A, uid: '1' }), 'body')
+    assert.equal(await error('DELETE', ''), 'body')
     assert.equal(calibration.stats().slots, 0)
 })
 
@@ -211,4 +241,25 @@ test('API: one client may upload only 10 times a day', async t => {
     }
     assert.equal(statuses.filter(status => status === 200).length, 10)
     assert.deepEqual(statuses.slice(10), [429, 429])
+})
+
+test('API: a burst beyond the pending cap is turned away', async t => {
+    const store = await createCalibrationStore({ dir: await tempDir(t) })
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    let waiting = 0
+    const calibration = { ...store, put: async (...args) => { waiting++; await gate; return store.put(...args) } }
+    const { call } = await serve(t, { calibration })
+    // Distinct clients (loopback trusts X-Forwarded-For), so only the pending cap applies.
+    const send = i => call('POST', { secret: i.toString(16).padStart(2, '0').repeat(32), payload: payload() },
+        { 'X-Forwarded-For': `203.0.113.${i}` })
+    const held = Array.from({ length: 8 }, (_, i) => send(i))
+    while (waiting < 8) await new Promise(resolve => setTimeout(resolve, 5))
+    const extra = await send(8)
+    assert.equal(extra.status, 429)
+    assert.deepEqual(await extra.json(), { error: 'busy' })
+    release()
+    assert.deepEqual((await Promise.all(held)).map(res => res.status), new Array(8).fill(200))
+    assert.equal((await send(9)).status, 200)
+    assert.equal(store.stats().slots, 9)
 })

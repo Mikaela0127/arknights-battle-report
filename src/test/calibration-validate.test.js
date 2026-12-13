@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SECRET, payloadProblem, validatePayload } from '../calibration-validate.js'
+import { SECRET, canonicalPayload, payloadProblem, validatePayload } from '../calibration-validate.js'
 
 const q = (p25, p50, p75) => ({ p25, p50, p75 })
 
@@ -138,4 +138,24 @@ test('rejects unknown stats keys and bad per-difficulty strata', () => {
         'stats.secondsPerRoundByDifficulty')
     assert.equal(payloadProblem(changed(p => { p.stats.killsPerRoundByDifficulty.HARD = q(14, 19, 600) })),
         'stats.killsPerRoundByDifficulty')
+})
+
+test('rejects values off the rounding by more than float noise', () => {
+    assert.equal(payloadProblem(changed(p => { p.results = { cleared: 0.800000009, interrupted: 0.15, unknown: 0.05 } })), 'results')
+    assert.equal(payloadProblem(changed(p => { p.stats.secondsPerRound = q(95, 120.0000001, 180) })), 'stats.secondsPerRound')
+})
+
+test('canonicalPayload snaps tolerated float noise and keeps nothing else', () => {
+    const noisy = changed(p => {
+        p.results = { cleared: 0.1 + 0.7, interrupted: 0.15, unknown: 0.05 }
+        p.stats.synergy = q(0.1 + 0.2, 0.4, 0.7 * 0.1 * 10)
+    })
+    assert.ok(validatePayload(noisy))
+    const canonical = canonicalPayload(noisy)
+    assert.equal(canonical.results.cleared, 0.8)
+    assert.deepEqual(canonical.stats.synergy, q(0.3, 0.4, 0.7))
+    assert.deepEqual(canonicalPayload(fullPayload()), fullPayload())
+    assert.deepEqual(canonicalPayload(minimalPayload()), minimalPayload())
+    assert.ok(validatePayload(canonical))
+    assert.notEqual(canonical.stats, noisy.stats)
 })

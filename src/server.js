@@ -104,9 +104,13 @@ const VAULT_MAX_READS = 6
 const VAULT_MAX_WRITES = 3
 const VAULT_REPLY_MS = 60_000
 const CALIBRATION_MAX_BODY = 4096
+// Changes waiting for the store at once. Each rewrites the whole file, so a burst
+// beyond this is turned away instead of queued.
+const CALIBRATION_MAX_PENDING = 8
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const hasExactly = (object, keys) => Object.keys(object).length === keys.length && keys.every(key => Object.hasOwn(object, key))
 
 /**
  * vaults: a store from createVaultStore, or null when this server keeps no backups
@@ -135,6 +139,7 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, calibr
             createLimiter({ limit: 10, windowMs: DAY, now })]
     }
     let inFlight = 0
+    let calibrationPending = 0
     const vaultSlots = { GET: 0, PUT: 0, DELETE: 0 }
     const vaultCaps = { GET: VAULT_MAX_READS, PUT: VAULT_MAX_WRITES, DELETE: VAULT_MAX_WRITES }
 
@@ -227,6 +232,8 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, calibr
         if (!calibration) return reply(503, { error: 'unavailable' })
         if (!sameOrigin(req)) return reply(403, { error: 'origin' })
         if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return reply(415, { error: 'type' })
+        // A burst turned away by the pending cap should not use up rate-limit budget too.
+        if (calibrationPending >= CALIBRATION_MAX_PENDING) return reply(429, { error: 'busy' })
         if (!allowed(req, method === 'POST' ? 'calibrationPut' : 'calibrationDelete')) return reply(429, { error: 'busy' })
         let body = null
         try { body = await readJson(req, CALIBRATION_MAX_BODY) } catch { /* client went away mid-request */ }
@@ -234,17 +241,20 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, calibr
             res.once('finish', () => req.destroy()) // stop reading the rest of the body
             return reply(413, { error: 'body' }, { Connection: 'close' })
         }
-        if (!isRecord(body)) return reply(400, { error: 'body' })
-        if (method === 'POST' && (Object.keys(body).length !== 2 || !Object.hasOwn(body, 'payload'))) return reply(400, { error: 'body' })
+        if (!isRecord(body) || !hasExactly(body, method === 'POST' ? ['secret', 'payload'] : ['secret'])) return reply(400, { error: 'body' })
         if (typeof body.secret !== 'string' || !SECRET.test(body.secret)) return reply(400, { error: 'secret' })
+        if (method === 'POST' && !validatePayload(body.payload)) return reply(400, { error: 'payload' })
+        if (calibrationPending >= CALIBRATION_MAX_PENDING) return reply(429, { error: 'busy' })
+        calibrationPending++
         try {
             if (method === 'DELETE') return reply(200, { deleted: await calibration.delete(body.secret) })
-            if (!validatePayload(body.payload)) return reply(400, { error: 'payload' })
             await calibration.put(body.secret, body.payload)
             return reply(200, { ok: true })
         } catch (error) {
             if (res.destroyed || res.writableEnded) return // the client went away mid-request
             return error instanceof CalibrationError ? reply(error.status, { error: error.reason }) : reply(500, { error: 'internal' })
+        } finally {
+            calibrationPending--
         }
     }
 

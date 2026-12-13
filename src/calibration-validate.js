@@ -16,7 +16,8 @@ const MAX_MODES = 6
 const TOP_KEYS = ['schema', 'matchTier', 'perActiveDay', 'modes', 'difficulties', 'results', 'stats']
 const QUARTILES = ['p25', 'p50', 'p75']
 const SUM_TOLERANCE = 0.02
-const EPSILON = 1e-9
+// Float noise from rounding is around 1e-15; anything larger is an unrounded value.
+const EPSILON = 1e-12
 
 // Inclusive upper bounds, from what the game allows.
 const STAT_BOUNDS = {
@@ -48,7 +49,7 @@ const hasExactly = (object, keys) => {
 /** A proportion: in [0, 1] and rounded to 2 decimals (float noise tolerated). */
 function isProportion(value) {
     if (!isNumber(value) || value < 0 || value > 1) return false
-    return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6
+    return Math.abs(value * 100 - Math.round(value * 100)) <= 100 * EPSILON
 }
 
 /** A non-negative number with at most 2 significant digits (float noise tolerated). */
@@ -112,4 +113,31 @@ export function payloadProblem(p) {
 /** True when p is a valid schema-1 calibration payload. */
 export function validatePayload(p) {
     return payloadProblem(p) === null
+}
+
+const snapProportion = value => Math.round(value * 100) / 100 || 0 // never -0
+const snapCoarse = value => value === 0 ? 0 : Number(value.toPrecision(2))
+const snapMap = (object, snap) => Object.fromEntries(Object.entries(object).map(([key, value]) => [key, snap(value)]))
+const snapQuartiles = q => Object.fromEntries(QUARTILES.map(key => [key, snapCoarse(q[key])]))
+
+/**
+ * A fresh copy of a valid payload with every number snapped to the rounding the
+ * schema asks for, so the float noise the check tolerates cannot carry extra digits
+ * into storage. Call only after validatePayload(p) is true.
+ */
+export function canonicalPayload(p) {
+    const stats = {}
+    for (const [key, value] of Object.entries(p.stats)) {
+        stats[key] = Object.hasOwn(STAT_BOUNDS, key) ? snapQuartiles(value)
+            : Object.fromEntries(Object.entries(value).map(([difficulty, q]) => [difficulty, snapQuartiles(q)]))
+    }
+    return {
+        schema: p.schema,
+        matchTier: p.matchTier,
+        perActiveDay: p.perActiveDay,
+        modes: snapMap(p.modes, snapProportion),
+        difficulties: snapMap(p.difficulties, snapProportion),
+        results: snapMap(p.results, snapProportion),
+        stats
+    }
 }
