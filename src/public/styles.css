@@ -219,6 +219,28 @@ footer { max-width: 1040px; margin: 0 auto 32px; padding: 0 16px; color: var(--m
 .warn-box { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--loss-band); color: var(--loss); font-size: 0.9rem; }
 #backup-code-input { flex: 1 1 280px; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 7px 12px;
     border-radius: 10px; border: 1px solid var(--line); background: var(--raised); color: var(--text); text-transform: uppercase; }
+/* Data menu: calibration sharing sits under the backup section. */
+#calib-share { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.switch-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; cursor: pointer; font-weight: 600; }
+.switch-row input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent-strong); cursor: pointer; }
+.switch-row input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Text-styled buttons for "see what is sent" and the privacy notice. */
+button.link-button {
+    padding: 0; border: 0; border-radius: 4px; background: none; color: var(--accent-strong);
+    font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px;
+}
+button.link-button:hover { text-decoration-thickness: 2px; }
+footer button.link-button { color: var(--muted); font-size: 0.85rem; }
+/* Consent step after binding: two answers of equal weight, side by side. */
+.consent-card { clear: both; margin: 0 0 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
+.consent-card p { margin: 6px 0; }
+.consent-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.consent-choices button { padding: 9px 12px; font-weight: 600; }
+/* Preview and privacy dialogs reuse the share dialog's frame. */
+.info-dialog { overflow: auto; }
+.info-dialog h3 { margin: 14px 0 4px; font-size: 0.98rem; }
+.info-dialog p { margin: 4px 0 8px; }
+.calib-preview { max-height: min(56dvh, 520px); overflow: auto; word-break: normal; overflow-wrap: anywhere; font-size: 0.8rem; }
 /* Bind panel: roles already in this browser, and the update banner. */
 #known-accounts { margin: 8px 0 4px; }
 .update-banner { margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }

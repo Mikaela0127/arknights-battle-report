@@ -184,7 +184,7 @@ reversible pseudonym, not anonymisation.
 **繁體中文**
 
 > **幫忙改進雷達與風格判定？**
-> 目前的判定標準只建立在一位玩家的對局上。若你同意，瀏覽器會把對局整理成匿名統計摘要（例如各難度比例、每回合用時與擊殺的分布），上傳到位於德國的伺服器（最多保存 180 天），之後同步新對局時每週最多更新一次。
+> 目前的判定標準只建立在一位玩家的對局上。若你同意，瀏覽器會把對局整理成匿名統計摘要（例如各難度比例、每回合用時與擊殺的分布），上傳到位於德國的伺服器（180 天內未更新即刪除），之後同步新對局時每週最多更新一次。
 > 摘要不會包含遊戲 UID、暱稱、登入憑證、幹員與策略名稱、對局時間或隊友的資料。
 > 不論選哪一個都會繼續匯入對局，所有功能照常使用；之後可隨時在這個瀏覽器的「資料管理」更改，並刪除已上傳的摘要。
 > 查看實際上傳內容 · 隱私說明　［不分享］［同意分享］
@@ -192,7 +192,7 @@ reversible pseudonym, not anonymisation.
 **English**
 
 > **Help improve the radar and play-style results?**
-> The current thresholds are calibrated on just one player's matches. If you agree, your browser turns your matches into an anonymous summary (such as difficulty ratios and how round times and kills are spread), uploads it to a server in Germany (kept for at most 180 days), and updates it at most weekly as you sync new matches.
+> The current thresholds are calibrated on just one player's matches. If you agree, your browser turns your matches into an anonymous summary (such as difficulty ratios and how round times and kills are spread), uploads it to a server in Germany (deleted within 180 days if not updated), and updates it at most weekly as you sync new matches.
 > The summary never includes your game UID, nickname, login credentials, operator or strategy names, match times, or teammates' data.
 > Either choice continues the import and everything works the same. You can change this and delete your summary from this browser at any time under Data.
 > See exactly what is sent · Privacy notice　[Don't share] [Agree to share]
@@ -283,16 +283,29 @@ does not exist yet would mislead.
 
 ## 8. Decisions for the owner
 
-1. No account system: build the calibration upload now, and leave cross-device sync
-   until players ask for it?
-2. Consent placement: decided, a required choice on the bind panel before the first
-   import (section 4).
-3. Keep the deletable slot (one-click deletion and no double counting, but
-   pseudonymous), or fire-and-forget uploads (more anonymous, no deletion)?
-4. Thresholds:
-   - at least 10 matches per upload;
-   - 180-day retention;
-   - cohort floor of 50 overall and 30 per stratum for the first anchors, recut at 100
-     and 50.
-5. Strip other players' data from stored multiplayer matches on save?
-6. A non-personal contact address for the privacy notice.
+Answered 2026-12-13:
+
+1. No account system: yes. The recovery-code sync was also built (phase 3b).
+2. Consent placement: a required choice on the bind panel before the first import.
+3. The deletable slot is kept.
+4. Thresholds as designed: at least 10 rated matches per upload, at most weekly and
+   after 5 new matches; 180 days promised. Rows expire after 5 calendar months, about
+   151 days at most, because the server keeps only the month.
+   - **Early anchors:** until the first gate (30 players), recompute the anchors every 3
+     new players. Each early anchor is a blend: (n × cohort value + k × current value) /
+     (n + k), with k = 10. This keeps a cohort of 3 from replacing the one-player anchors
+     outright, and from publishing values that sit close to one person's figures.
+5. Teammates' data stays in local records for now; it is never uploaded.
+6. Privacy contact: the repository's GitHub Issues page.
+
+### Payload schema 1 as built
+
+- **Modes:** only `SINGLE`, `MULTI` and `OTHER`. A closed list, so a modified client
+  cannot store free text in a key.
+- **Difficulties:** `FUNNY`, `NORMAL`, `HARD`, `ABYSS`, `FAST` and `OTHER`.
+- **Bounds:** `topLayer` up to 200 (real layers reach about 150). `squadQuality` is the
+  0–1 score.
+- **Quartile values:** non-zero values are at least 0.01, with 2 significant digits. The
+  server stores the snapped values, not what was sent.
+- **Code:** `src/calibration-validate.js` (server) and `src/public/calibration.js`
+  (browser).
