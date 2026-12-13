@@ -4,27 +4,20 @@ import { SklandError, createClient, credFromCode, normalizeCred, readAccountToke
 import { encodeQr, qrPath } from './qr-code.js'
 import { buildExport, missingVersions, parseArchive, toStoredMatch } from './archive-core.js'
 import { openArchive } from './archive-db.js'
-import { RANGES, nameIndex } from './report-core.js'
+import { nameIndex } from './report-core.js'
 import { renderMatchCards, renderReport } from './report-view.js'
 import { drawShareCard } from './share-card.js'
+import { attachSlider } from './slider.js'
 
 const $ = id => document.getElementById(id)
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024
 const RECENT_LIMIT = 30
-const RANGE_KEY = 'abr.range'
+// Earlier versions remembered the report range here; it now always opens on 30 days.
+try { globalThis.localStorage?.removeItem('abr.range') } catch { /* storage blocked */ }
 const THEME_KEY = 'abr.theme'
 const QR_POLL_MS = 2000
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
-
-function savedRange() {
-    try {
-        const value = globalThis.localStorage?.getItem(RANGE_KEY)
-        return RANGES.includes(value) ? value : 'season'
-    } catch {
-        return 'season'
-    }
-}
 
 const state = {
     language: initialLanguage(globalThis.localStorage, navigator),
@@ -38,7 +31,7 @@ const state = {
     storedRoles: [], // roles known from the archive, bound or not
     viewUid: '', // role shown in the match list; '' = all
     showAll: false,
-    range: savedRange(),
+    range: 'month', // every visit opens on the last 30 days
     reportData: { matches: [], resources: [], names: nameIndex([]) },
     busy: false,
     archive: null,
@@ -117,12 +110,16 @@ function applyLanguage() {
 
 // ---------- binding guide ----------
 
+let placeMethodPill = null
+
 function renderMethod() {
     for (const tab of document.querySelectorAll('.method-tab')) {
         const selected = tab.dataset.method === state.method
         tab.setAttribute('aria-selected', String(selected))
         tab.tabIndex = selected ? 0 : -1
     }
+    placeMethodPill ??= attachSlider(document.querySelector('.method-tabs'), 'method')
+    placeMethodPill(true)
     $('method-qr').hidden = state.method !== 'qr'
     $('method-token').hidden = state.method !== 'token'
     $('method-steps').hidden = state.method !== 'cred'
@@ -603,7 +600,6 @@ function renderReportView() {
         onShare: openShare,
         onRange: range => {
             state.range = range
-            try { globalThis.localStorage?.setItem(RANGE_KEY, range) } catch { /* not saved */ }
             renderReportView()
         }
     })

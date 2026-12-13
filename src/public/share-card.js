@@ -16,6 +16,7 @@ const COLORS = {
     accentInk: '#06231b',
     warn: '#f0b54a'
 }
+const ACCENT_RGB = '0,224,173'
 const MONO = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace'
 // Share of the accent mixed into an activity cell, by shade 0–4.
 const LEVELS = [0, 0.3, 0.52, 0.76, 1]
@@ -163,8 +164,8 @@ function background(ctx) {
     for (let x = 0; x <= width; x += 54) line(ctx, x + 0.5, 0, x + 0.5, height)
     for (let y = 0; y <= height; y += 54) line(ctx, 0, y + 0.5, width, y + 0.5)
     const glow = ctx.createLinearGradient(width, 0, width - 520, 360)
-    glow.addColorStop(0, 'rgba(0,224,173,0.16)')
-    glow.addColorStop(1, 'rgba(0,224,173,0)')
+    glow.addColorStop(0, `rgba(${ACCENT_RGB},0.16)`)
+    glow.addColorStop(1, `rgba(${ACCENT_RGB},0)`)
     ctx.fillStyle = glow
     ctx.beginPath()
     ctx.moveTo(width - 560, 0)
@@ -274,7 +275,7 @@ function radarChart(ctx, x, y, size, axes, font) {
     }
     axes.forEach((_, i) => line(ctx, cx, cy, ...point(i, radius)))
     polygon(i => radius * (axes[i].score ?? 0) / 100)
-    ctx.fillStyle = 'rgba(0,224,173,0.22)'
+    ctx.fillStyle = `rgba(${ACCENT_RGB},0.22)`
     ctx.fill()
     ctx.strokeStyle = COLORS.accent
     ctx.lineWidth = 3
@@ -426,7 +427,7 @@ function roundRect(ctx, x, y, width, height, radius) {
 /** The panel colour with `share` of the accent mixed in. */
 function mix(share) {
     const from = [0x1f, 0x27, 0x25]
-    const to = [0x00, 0xe0, 0xad]
+    const to = ACCENT_RGB.split(',').map(Number)
     return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * share)).join(',')})`
 }
 

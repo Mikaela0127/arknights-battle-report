@@ -1,6 +1,7 @@
 // Draws the home-page report from report-core.js figures. DOM only; no style attributes
 // in markup (the CSP allows none): presentation comes from classes in styles.css, and the
 // few sizes known only at run time are set through the CSSOM.
+import { attachSlider } from './slider.js'
 import {
     AXES, RANGES, allianceTier, calibration, dayGrid, grade, highlights, hqReason, mostUsed, radar, rated, readMatch, selectRange, shade, weekDays,
     summary, traits
@@ -35,11 +36,11 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
     const longDate = new Intl.DateTimeFormat(language, { dateStyle: 'medium' })
     const name = (map, id) => map.get(id) ?? id
 
-    const switcher = el('div', 'range-switch')
+    const switcher = el('div', 'range-switch slider')
     switcher.setAttribute('role', 'group')
     switcher.setAttribute('aria-label', t('range.label'))
     for (const key of RANGES) {
-        const button = el('button', 'secondary', t(`range.${key}`))
+        const button = el('button', '', t(`range.${key}`))
         button.type = 'button'
         button.setAttribute('aria-pressed', String(key === range))
         button.addEventListener('click', () => onRange(key))
@@ -49,6 +50,7 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
 
     if (!matches.length) {
         root.replaceChildren(head, el('p', 'note', t('report.empty')))
+        attachSlider(switcher, 'range')
         return
     }
 
@@ -200,6 +202,7 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
     }
 
     root.replaceChildren(head, el('div', 'report-top', evaluation, radarBlock), tiles, activity, most, calibrationBlock(all, resources, t, stored))
+    attachSlider(switcher, 'range')
 }
 
 /** Field names (never values) of the stored records and their alliance and squad entries. */

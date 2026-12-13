@@ -12,11 +12,13 @@
 ## Next step
 - Public repo, signed GHCR releases; public test deployment (HTTPS, noindex) updated
   by a timer. Server facts only in the user's local server-ops log.
-- v0.3.1 tagged 2026-12-13 (release workflow passed): QR fix, official-site login by
-  pasting web-api.hypergryph.com/account/info/hg (phone alone), phone layout, share
-  image (`src/public/share-card.js`). Waiting for the timer to serve it.
-- Next: `curl -s -o /dev/null -w "%{http_code}" https://<site>/share-card.js` returns
-  200; then the user checks a phone bind and saving the share image to the album.
+- v0.3.1 live. Committed locally, not pushed: deploy on every push to main touching
+  `src/` or the workflow (build = run*100+attempt, signed label; `deploy/update.sh`
+  refuses lower builds; timer every 2 min). The server's update.sh and timer must be
+  replaced by hand before or with that push; the old script rejects main-signed images.
+- Committed locally: report opens on 30 days; UI restyled (sliding pill
+  `src/public/slider.js`, translucent header and menus).
+- Next: replace update.sh and the timer on the server (user approval), then push.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
@@ -30,9 +32,7 @@
 - Later: game names in 繁中/English/日本語 (ja difficulty names unverified).
 
 ## Last verified
-- 2026-12-13: `(cd src && npm test)` 66/66; share image, token tab and phone layout
-  checked at 127.0.0.1:3001 (four languages, 375 px wide).
+- 2026-12-13: `(cd src && npm test)` 66/66; restyle checked at 127.0.0.1:3001 in light,
+  dark and 375 px (pill follows the selection, no overflow, share preview).
 - 2026-12-13 (v0.2.0 live): site 200 over HTTPS with CSP/HSTS/noindex headers; Skland
   preflight allows any origin; first timed update succeeded.
-- 2026-12-12: `deploy/update.sh` run locally against the v0.1.0 release (verify,
-  healthy, no-op rerun; failure path skips the digest).
