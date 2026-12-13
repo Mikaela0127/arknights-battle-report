@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildSnippet, buildTokenSnippet, detectPlatform } from '../public/platform.js'
+import { buildSnippet, detectPlatform } from '../public/platform.js'
 
 const ua = {
     chromeWin: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
@@ -53,56 +53,4 @@ test('snippet reads only the Cred key', () => {
 test('the snippet stays one line when a message holds U+2028 or U+2029', () => {
     const snippet = buildSnippet('a\u2028b', 'c\u2029d')
     assert.ok(!/[\u2028\u2029\n]/.test(snippet))
-})
-
-/** Runs the token snippet against fake endpoints keyed by URL. */
-async function runTokenSnippet(snippet, answers) {
-    const out = { copied: null, log: null, warn: null, calls: [] }
-    const fakeFetch = async (url, options = {}) => {
-        out.calls.push({ url, options })
-        const answer = answers[url]
-        if (answer instanceof Error) throw answer
-        return { json: async () => answer }
-    }
-    assert.match(snippet, /^void \(async/)
-    const run = new Function('copy', 'console', 'fetch', `return ${snippet.replace(/^void /, '')}`)
-    await run(value => { out.copied = value }, { log: m => { out.log = m }, warn: m => { out.warn = m } }, fakeFetch)
-    return out
-}
-
-const INFO = 'https://web-api.hypergryph.com/account/info/hg'
-const GRANT = 'https://as.hypergryph.com/user/oauth2/v2/grant'
-const CRED = 'https://zonai.skland.com/web/v1/user/auth/generate_cred_by_code'
-
-test('token snippet trades token for code for Cred and copies only the Cred', async () => {
-    const out = await runTokenSnippet(buildTokenSnippet('ok', 'login', 'failed'), {
-        [INFO]: { data: { content: 'account-token' } },
-        [GRANT]: { status: 0, data: { code: 'grant-code' } },
-        [CRED]: { code: 0, data: { cred: 'the-cred', token: 'skland-token' } }
-    })
-    assert.equal(out.copied, 'the-cred')
-    assert.equal(out.log, 'ok')
-    assert.deepEqual(out.calls.map(call => call.url), [INFO, GRANT, CRED])
-    assert.equal(out.calls[0].options.credentials, 'include')
-    assert.deepEqual(JSON.parse(out.calls[1].options.body), { appCode: '4ca99fa6b56cc2ba', token: 'account-token', type: 0 })
-    assert.deepEqual(JSON.parse(out.calls[2].options.body), { kind: 1, code: 'grant-code' })
-    assert.equal(out.calls[2].options.headers.platform, '3')
-})
-
-test('token snippet reports a missing login or a failed exchange, copying nothing', async () => {
-    const login = await runTokenSnippet(buildTokenSnippet('ok', 'login', 'failed'), { [INFO]: { statusCode: 401 } })
-    assert.deepEqual([login.copied, login.warn, login.calls.length], [null, 'login', 1])
-    const noCode = await runTokenSnippet(buildTokenSnippet('ok', 'login', 'failed'), {
-        [INFO]: { data: { content: 't' } }, [GRANT]: { status: 1, msg: 'no' }
-    })
-    assert.deepEqual([noCode.copied, noCode.warn, noCode.calls.length], [null, 'failed', 2])
-    const network = await runTokenSnippet(buildTokenSnippet('ok', 'login', 'failed'), { [INFO]: new Error('x') })
-    assert.deepEqual([network.copied, network.warn], [null, 'failed'])
-})
-
-test('token snippet messages cannot break out of their string literals', async () => {
-    const snippet = buildTokenSnippet('a\'b"c`d${e}\u2028', "x');alert(1);//", 'f')
-    assert.doesNotMatch(snippet, /\n|\u2028/)
-    const out = await runTokenSnippet(snippet, { [INFO]: {} })
-    assert.equal(out.warn, "x');alert(1);//")
 })

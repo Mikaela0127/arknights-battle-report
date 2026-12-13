@@ -98,6 +98,26 @@ test('upstream failures become 502 without detail', async () => {
     }
 })
 
+const TOKEN = 'Ab+cD/eF12gH34iJ56kL=='
+
+test('exchange trades a pasted account token for a code; refusals are rejected', async () => {
+    const { fetchImpl, calls } = passport(confirmed)
+    const relay = createQrRelay({ fetchImpl })
+    assert.deepEqual(await relay.exchange(TOKEN), { code: 'grant-code-123' })
+    assert.deepEqual(JSON.parse(calls[0].options.body), { appCode: '4ca99fa6b56cc2ba', type: 0, token: TOKEN })
+    for (const bad of [undefined, 42, 'short', 'Unauthorized', 'has space here', 'abc=def0123456789xyz', 'x'.repeat(513)]) {
+        await assert.rejects(relay.exchange(bad), { status: 400, reason: 'token' }, String(bad))
+    }
+    const refusing = createQrRelay({ fetchImpl: passport({ '/user/oauth2/v2/grant': { status: 3, msg: 'token expired' } }).fetchImpl })
+    await assert.rejects(refusing.exchange(TOKEN), { status: 502, reason: 'rejected' })
+    const expired = createQrRelay({ fetchImpl: async () => new Response('{"msg":"expired","status":3}', { status: 401 }) })
+    await assert.rejects(expired.exchange(TOKEN), { status: 502, reason: 'rejected' })
+    for (const status of [403, 429, 503]) {
+        const down = createQrRelay({ fetchImpl: async () => new Response('', { status }) })
+        await assert.rejects(down.exchange(TOKEN), { status: 502, reason: 'upstream' }, String(status))
+    }
+})
+
 test('limiter counts per key and resets each window', () => {
     let time = 0
     const limiter = createLimiter({ limit: 2, windowMs: 1000, now: () => time, maxKeys: 2 })
@@ -138,6 +158,7 @@ test('X-Forwarded-For is trusted only from a private peer', () => {
 test('API: same-origin JSON POST only, rate limited, errors mapped', async () => {
     const relay = {
         start: async () => ({ scanUrl: 'hypergryph://scan_login?scanId=x', ticket: 't', expiresIn: 1 }),
+        exchange: async token => ({ code: `code-for-${token.length}` }),
         check: async ticket => {
             if (ticket === 'boom') throw new Error('secret detail')
             if (ticket === 'old') throw new RelayError(410, 'expired')
@@ -170,7 +191,29 @@ test('API: same-origin JSON POST only, rate limited, errors mapped', async () =>
     assert.equal(boom.status, 500)
     assert.deepEqual(await boom.json(), { error: 'internal' })
 
+    assert.deepEqual(await (await post('/api/token/exchange', { token: 'abcdefgh' })).json(), { code: 'code-for-8' })
     let last
     for (let i = 0; i < 6; i++) last = await post('/api/qr/start', {})
     assert.equal(last.status, 429)
+})
+
+test('API: token exchange has an hourly cap per client on top of the minute one', async () => {
+    let time = 0
+    const server = createAppServer({ relay: { exchange: async () => ({ code: 'c' }) }, now: () => time })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    after(() => server.close())
+    const base = `http://127.0.0.1:${server.address().port}`
+    const exchange = () => fetch(base + '/api/token/exchange', {
+        method: 'POST', body: '{"token":"x"}', headers: { 'Content-Type': 'application/json', Origin: base }
+    }).then(response => response.status)
+    const statuses = []
+    for (let minute = 0; minute < 4; minute++) {
+        time = minute * 60_000
+        for (let i = 0; i < 6; i++) statuses.push(await exchange())
+    }
+    // 6 a minute pass until 20 in the hour have been used.
+    assert.equal(statuses.filter(status => status === 200).length, 20)
+    assert.deepEqual(statuses.slice(18, 24), [200, 200, 429, 429, 429, 429])
+    time = 60 * 60_000
+    assert.equal(await exchange(), 200)
 })

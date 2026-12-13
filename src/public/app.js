@@ -1,6 +1,6 @@
 import { LANGUAGES, initialLanguage, saveLanguage, translate } from './i18n.js'
-import { PLATFORMS, buildSnippet, buildTokenSnippet, detectPlatform, platformNames } from './platform.js'
-import { SklandError, createClient, credFromCode, normalizeCred } from './skland.js'
+import { PLATFORMS, buildSnippet, detectPlatform, platformNames } from './platform.js'
+import { SklandError, createClient, credFromCode, normalizeCred, readAccountToken } from './skland.js'
 import { encodeQr, qrPath } from './qr-code.js'
 import { buildExport, missingVersions, parseArchive, toStoredMatch } from './archive-core.js'
 import { openArchive } from './archive-db.js'
@@ -15,11 +15,6 @@ const THEME_KEY = 'abr.theme'
 const QR_POLL_MS = 2000
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
-// How each console method differs: the site to log in on and the snippet to run there.
-const METHODS = {
-    cred: { site: 'skland.com', url: 'https://www.skland.com/', prefix: 'step1', bodyKey: 'step3.body' },
-    token: { site: 'ak.hypergryph.com', url: 'https://ak.hypergryph.com/user/login', prefix: 'token.step1', bodyKey: 'token.step3Body' }
-}
 
 function savedRange() {
     try {
@@ -33,7 +28,9 @@ function savedRange() {
 const state = {
     language: initialLanguage(globalThis.localStorage, navigator),
     platform: detectPlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints }),
-    method: 'cred', // 'cred' | 'qr' | 'token'
+    // 'cred' | 'qr' | 'token'. Phones have no console and cannot scan their own screen,
+    // so they start on the official-site method.
+    method: detectPlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints }) === 'mobile' ? 'token' : 'cred',
     client: null, // holds the Cred; memory only
     roles: [], // roles of the bound account
     uid: '', // role used for fetching
@@ -106,8 +103,8 @@ function applyLanguage() {
     for (const node of document.querySelectorAll('[data-i18n-placeholder]')) node.placeholder = t(node.dataset.i18nPlaceholder)
     for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel))
     // Status lines were written in the previous language; drop them.
-    for (const id of ['copy-status', 'sync-status', 'archive-status']) $(id).textContent = ''
-    for (const id of ['bind-error', 'sync-error', 'qr-error']) showError(id, '')
+    for (const id of ['copy-status', 'sync-status', 'archive-status', 'token-status']) $(id).textContent = ''
+    for (const id of ['bind-error', 'sync-error', 'qr-error', 'token-error']) showError(id, '')
     stopQr()
     renderLanguages()
     renderTheme()
@@ -125,17 +122,14 @@ function renderMethod() {
         tab.setAttribute('aria-selected', String(selected))
         tab.tabIndex = selected ? 0 : -1
     }
-    const qr = state.method === 'qr'
-    $('method-qr').hidden = !qr
-    $('method-steps').hidden = qr
-    if (qr) return
-    const method = METHODS[state.method]
-    $('method-steps').setAttribute('aria-labelledby', `tab-${state.method}`)
-    $('step1-title').textContent = t(`${method.prefix}.title`)
-    $('step1-body').textContent = t(`${method.prefix}.body`)
-    $('step1-link').textContent = t(`${method.prefix}.button`)
-    $('step1-link').href = method.url
-    $('step3-body').textContent = t(method.bodyKey)
+    $('method-qr').hidden = state.method !== 'qr'
+    $('method-token').hidden = state.method !== 'token'
+    $('method-steps').hidden = state.method !== 'cred'
+    $('step1-title').textContent = t('step1.title')
+    $('step1-body').textContent = t('step1.body')
+    $('step1-link').textContent = t('step1.button')
+    $('step1-link').href = 'https://www.skland.com/'
+    $('step3-body').textContent = t('step3.body')
     const pick = $('platform-pick')
     pick.replaceChildren(...PLATFORMS.map(id => {
         const { browser, os } = platformNames(id)
@@ -147,10 +141,8 @@ function renderMethod() {
     }))
     const detected = detectPlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints })
     $('platform-detected').textContent = t('step2.detected', platformNames(detected))
-    $('platform-instruction').textContent = t(`step2.${state.platform}`, { site: method.site })
-    $('snippet').textContent = state.method === 'token'
-        ? buildTokenSnippet(t('console.tokenOk'), t('console.tokenLogin'), t('console.tokenFailed'))
-        : buildSnippet(t('console.ok'), t('console.missing'))
+    $('platform-instruction').textContent = t(`step2.${state.platform}`, { site: 'skland.com' })
+    $('snippet').textContent = buildSnippet(t('console.ok'), t('console.missing'))
     $('copy-status').textContent = ''
 }
 
@@ -158,7 +150,9 @@ function setMethod(method) {
     if (method === state.method) return
     stopQr()
     state.method = method
-    showError('bind-error', '')
+    for (const id of ['bind-error', 'token-error']) showError(id, '')
+    $('token-status').textContent = ''
+    $('token-input').value = '' // do not keep a pasted token behind another tab
     renderMethod()
 }
 
@@ -226,6 +220,7 @@ async function bindCred(cred, isCurrent = () => true) {
     state.roles = roles
     state.uid = roles[0].uid
     state.viewUid = state.uid
+    $('token-input').value = ''
     $('sync-status').textContent = ''
     showError('sync-error', '')
     await state.archive?.putRoles(roles)
@@ -369,6 +364,46 @@ async function startQr() {
     }
 }
 
+// ---------- official-site token ----------
+
+function tokenErrorText(error) {
+    if (error === NO_ROLES) return t('err.noRoles')
+    if (error instanceof SklandError) return error.kind === 'rejected' ? t('err.tokenRejected') : errorText(error)
+    return {
+        rejected: t('err.tokenRejected'),
+        token: t('err.tokenFormat'),
+        busy: t('err.qrBusy'),
+        network: t('err.qrNetwork')
+    }[error?.reason] ?? `${t('err.tokenFailed')} [${/^[a-z0-9_-]{1,20}$/i.test(String(error?.reason)) ? error.reason : 'client'}]`
+}
+
+/** Official-site method: the relay trades the token for a code, the page the code for a Cred. */
+async function bindToken() {
+    if (state.busy || qrPhase === 'binding') return
+    const input = $('token-input')
+    const { token, error } = readAccountToken(input.value)
+    if (!token) return showError('token-error', t(error === 'login' ? 'err.tokenLogin' : 'err.tokenFormat'))
+    // Clear the clipboard while the click still counts as a user gesture.
+    navigator.clipboard?.writeText('').catch(() => {})
+    showError('token-error', '')
+    $('token-status').textContent = t('token.binding')
+    setBusy(true)
+    try {
+        const { code } = await relay('/api/token/exchange', { token })
+        await bindCred(await credFromCode(code))
+        input.value = ''
+    } catch (failure) {
+        // Keep the token for a retry only when the failure was not about the token itself.
+        const spent = ['rejected', 'token'].includes(failure?.reason) || failure === NO_ROLES
+            || (failure instanceof SklandError && failure.kind === 'rejected')
+        if (spent) input.value = ''
+        showError('token-error', tokenErrorText(failure))
+    } finally {
+        $('token-status').textContent = ''
+        setBusy(false)
+    }
+}
+
 function unbind() {
     stopQr({ force: true })
     // A sync still running sees state.client change and stops before its next request.
@@ -376,6 +411,7 @@ function unbind() {
     state.roles = []
     state.uid = ''
     $('cred').value = ''
+    $('token-input').value = ''
     renderAccountButton()
     $('sync-status').textContent = ''
     showError('sync-error', '')
@@ -386,6 +422,7 @@ function unbind() {
 function setBusy(busy) {
     state.busy = busy
     $('bind-button').disabled = busy || qrPhase === 'binding'
+    $('token-button').disabled = busy || qrPhase === 'binding'
     $('qr-start').disabled = busy || qrPhase !== 'idle'
     $('sync-button').disabled = busy || !state.client || !state.uid || !state.archive
     for (const button of $('roles').querySelectorAll('button')) button.disabled = busy || button.dataset.uid === state.uid
@@ -642,6 +679,13 @@ async function start() {
         })
     }
     $('qr-start').addEventListener('click', startQr)
+    $('token-button').addEventListener('click', bindToken)
+    $('token-input').addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault()
+            void bindToken()
+        }
+    })
     // Closing the account menu ends a scan in progress.
     $('account-menu').addEventListener('toggle', event => {
         if (event.newState === 'closed') stopQr()

@@ -44,6 +44,31 @@ export async function signHeaders(token, path, query, timestamp, subtle = global
 }
 
 const GRANT_CODE = /^[A-Za-z0-9+/=_-]{8,512}$/ // base64, standard or URL-safe
+// Account tokens: base64 with '=' only as trailing padding. Longer than a word, so
+// stray page text is not taken for one.
+const ACCOUNT_TOKEN = /^[A-Za-z0-9+/_-]{16,510}={0,2}$/
+const SIGNED_OUT = /unauthori[sz]ed|未登|请先登|請先登|过期|過期|失效/i
+
+/**
+ * The Hypergryph account token in text pasted from web-api.hypergryph.com/account/info/hg.
+ * Only the page's JSON is taken (text around it is ignored, and a JSON viewer's
+ * `content: "..."` line works too), never a bare string: a Cred pasted here by mistake
+ * must not leave the browser. { token } or { error: 'login' | 'format' }; 'login' when
+ * the page says the player is not logged in.
+ */
+export function readAccountToken(text) {
+    const value = String(text ?? '')
+    const first = value.indexOf('{')
+    const last = value.lastIndexOf('}')
+    let page = null
+    if (first !== -1 && first < last) {
+        try { page = JSON.parse(value.slice(first, last + 1)) } catch { /* not the whole page */ }
+    }
+    const content = page?.data?.content ?? value.match(/"?content"?\s*:\s*"([^"\s]*)"/)?.[1]
+    if (typeof content === 'string' && ACCOUNT_TOKEN.test(content)) return { token: content }
+    const signedOut = page?.statusCode === 401 || page?.status === 3 || SIGNED_OUT.test(value)
+    return { error: signedOut ? 'login' : 'format' }
+}
 
 /**
  * Trades a one-time Hypergryph authorisation code (from QR login) for a Cred. The

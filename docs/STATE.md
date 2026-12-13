@@ -10,13 +10,13 @@
   examples in `deploy/` (Caddy HTTPS, verified-digest updates).
 
 ## Next step
-- Public repo (tag ruleset, signed GHCR releases). v0.2.0 deployed as a public test
-  (HTTPS, no password, noindex), updated by a timer; Cred binding works live.
-  Server facts are only in the user's local server-ops log.
-- v0.3.0 live: Cred paste and official-site snippet work; QR fails after the app
-  confirms. Uncommitted fix (`src/qr-relay.js`, `src/public/skland.js`): base64 grant
-  codes, grant success via msg 'OK', reason code in the error. T3 review running. Next: commit, tag `v0.3.1` on the
-  user's go; user retries a scan. Later: `grid.*` text review.
+- Public repo, signed GHCR releases; public test deployment (HTTPS, noindex) updated
+  by a timer. Server facts only in the user's local server-ops log. v0.3.0 live.
+- Local commits since v0.3.0: QR fix; official-site method as a paste of
+  web-api.hypergryph.com/account/info/hg (works on a phone alone); bind labels without
+  "Skland"; phone layout. The user confirmed QR and official-site login locally.
+- Now: share image of the report (canvas, preview, save to album / download).
+  Next: user reviews it locally, then tag `v0.3.1` on their go.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.

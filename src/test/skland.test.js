@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac } from 'node:crypto'
-import { SKLAND_ORIGIN, SklandError, createClient, credFromCode, normalizeCred, signHeaders } from '../public/skland.js'
+import { SKLAND_ORIGIN, SklandError, createClient, credFromCode, normalizeCred, readAccountToken, signHeaders } from '../public/skland.js'
 
 // Independent reference: md5(hex(hmac-sha256(token, path + query + timestamp + profile)))
 function expectedSign(token, path, query, timestamp) {
@@ -141,4 +141,19 @@ test('credFromCode posts the code to Skland and returns only a well-formed Cred'
     await assert.rejects(credFromCode('grant-code-123', { fetchImpl: answer({ code: 10002, message: 'invalid' }) }), { kind: 'rejected' })
     await assert.rejects(credFromCode('grant-code-123', { fetchImpl: answer({ code: 0, data: { cred: 'a"b' } }) }), { kind: 'server' })
     await assert.rejects(credFromCode('grant-code-123', { fetchImpl: async () => { throw new Error('x') } }), { kind: 'network' })
+})
+
+test('readAccountToken takes the info page, not a bare string', () => {
+    const token = 'Ab+cD/eF12gH34iJ56kL=='
+    const page = JSON.stringify({ code: 0, data: { content: token }, msg: '接口调用成功' })
+    for (const good of [page, `  ${page}\n`, `Pretty-print\n${page}`, `content:\t"${token}"`, `"content":"${token}",`]) {
+        assert.deepEqual(readAccountToken(good), { token }, good)
+    }
+    for (const signedOut of ['{"message":"Unauthorized","statusCode":401}', '{"status":3,"msg":"登录已过期，请重新登录"}', 'Unauthorized']) {
+        assert.deepEqual(readAccountToken(signedOut), { error: 'login' }, signedOut)
+    }
+    const cred = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6' // a bare Cred must never be taken for a token
+    for (const bad of ['', token, `"${token}"`, cred, '{not json', '{"data":{"content":"short"}}', '{"data":{"content":"ab=cd0123456789xyzw"}}']) {
+        assert.deepEqual(readAccountToken(bad), { error: 'format' }, bad)
+    }
 })

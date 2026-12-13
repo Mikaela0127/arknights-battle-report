@@ -26,6 +26,7 @@
 </header>
 
 <div id="data-menu" class="menu menu-left" popover aria-labelledby="archive-heading">
+    <button type="button" class="menu-close ghost" popovertarget="data-menu" popovertargetaction="hide" data-i18n-label="menu.close">×</button>
     <section id="archive">
             <h2 id="archive-heading" data-i18n="archive.heading"></h2>
             <p class="note" data-i18n="archive.body"></p>
@@ -41,15 +42,16 @@
 </div>
 
 <div id="account-menu" class="menu menu-right" popover aria-labelledby="bind-heading">
+    <button type="button" class="menu-close ghost" popovertarget="account-menu" popovertargetaction="hide" data-i18n-label="menu.close">×</button>
     <section id="bind">
             <h2 id="bind-heading" data-i18n="bind.heading"></h2>
             <p data-i18n="bind.intro"></p>
             <p class="note" data-i18n="bind.privacy"></p>
 
             <div class="method-tabs" role="tablist" data-i18n-label="method.label">
-                <button type="button" role="tab" class="method-tab" id="tab-cred" data-method="cred" aria-controls="method-steps" data-i18n="method.cred"></button>
+                <button type="button" role="tab" class="method-tab" id="tab-cred" data-method="cred" aria-controls="method-steps"><span data-i18n="method.cred"></span><small class="tab-hint" data-i18n="method.credHint"></small></button>
                 <button type="button" role="tab" class="method-tab" id="tab-qr" data-method="qr" aria-controls="method-qr" data-i18n="method.qr"></button>
-                <button type="button" role="tab" class="method-tab" id="tab-token" data-method="token" aria-controls="method-steps" data-i18n="method.token"></button>
+                <button type="button" role="tab" class="method-tab" id="tab-token" data-method="token" aria-controls="method-token"><span data-i18n="method.token"></span><small class="tab-hint" data-i18n="method.tokenHint"></small></button>
             </div>
 
             <div id="method-qr" class="qr-panel" role="tabpanel" aria-labelledby="tab-qr" hidden>
@@ -62,7 +64,35 @@
                 <p class="note" data-i18n="qr.otherDevice"></p>
             </div>
 
-            <ol class="steps" id="method-steps" role="tabpanel">
+            <div id="method-token" role="tabpanel" aria-labelledby="tab-token" hidden>
+                <p class="note" data-i18n="token.privacy"></p>
+                <ol class="steps">
+                    <li>
+                        <h3 data-i18n="token.step1.title"></h3>
+                        <p data-i18n="token.step1.body"></p>
+                        <a class="button" href="https://ak.hypergryph.com/user/login" target="_blank" rel="noopener noreferrer" data-i18n="token.step1.button"></a>
+                    </li>
+                    <li>
+                        <h3 data-i18n="token.step2.title"></h3>
+                        <p data-i18n="token.step2.body"></p>
+                        <pre class="code"><code>https://web-api.hypergryph.com/account/info/hg</code></pre>
+                        <a class="button" href="https://web-api.hypergryph.com/account/info/hg" target="_blank" rel="noopener noreferrer" data-i18n="token.step2.button"></a>
+                    </li>
+                    <li>
+                        <h3 data-i18n="token.step3.title"></h3>
+                        <label for="token-input" data-i18n="token.label"></label>
+                        <div class="row">
+                            <input id="token-input" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" data-1p-ignore data-lpignore="true" data-i18n-placeholder="token.placeholder">
+                            <button type="button" id="token-button" data-i18n="token.button"></button>
+                        </div>
+                        <p class="status" id="token-status" role="status"></p>
+                        <p class="error" id="token-error" role="alert" hidden></p>
+                        <p class="note" data-i18n="token.logoutNote"></p>
+                    </li>
+                </ol>
+            </div>
+
+            <ol class="steps" id="method-steps" role="tabpanel" aria-labelledby="tab-cred">
                 <li>
                     <h3 id="step1-title"></h3>
                     <p id="step1-body"></p>

@@ -10,22 +10,23 @@ older ones for you.
 
 ## Privacy model
 
-- No accounts and no backend storage. The server serves the page and one relay for
-  QR login; the relay stores and logs nothing.
-- Three ways to bind: paste a Cred from skland.com, scan a QR code with the Skland
-  app, or run a console command on the official site (ak.hypergryph.com) that turns
-  your login there into a Cred.
-- QR login needs the relay because Hypergryph's login service answers only its own
-  sites. The relay runs the scan steps and hands the page a one-time code; the page
-  trades that code for a Cred directly with Skland, so the Cred never reaches the
-  server. The account token exists in the relay only during one request. The other
-  two methods do not use the relay: no login data goes through the server.
+- No accounts and no backend storage. The server serves the page and a login relay;
+  the relay stores and logs nothing.
+- Three ways to bind: paste a Cred from skland.com (computer), scan a QR code with
+  the Skland app (computer and phone), or copy the account token shown at
+  web-api.hypergryph.com/account/info/hg after logging in to the official site (works
+  on a phone alone).
+- QR and official-site login need the relay because Hypergryph's login service
+  answers only its own sites. The relay turns the scan, or the pasted account token,
+  into a one-time code; the page trades that code for a Cred directly with Skland, so
+  the Cred never reaches the server. An account token exists in the relay only during
+  one request. Pasting a Cred does not use the relay.
 - Your Skland Cred stays in the page's memory (gone on reload) and is sent only to
   Skland's API, signed in the browser (Web Crypto HMAC + MD5).
 - Matches live in this browser's IndexedDB for this site's address. Export a JSON
   backup from the Data menu; import it to move to another browser or address.
 - A strict Content-Security-Policy allows scripts only from the site itself, network
-  requests only to the site itself (the QR relay) and Skland's API, and images only
+  requests only to the site itself (the login relay) and Skland's API, and images only
   from Hypergryph's CDN.
 
 ## Run locally

@@ -1,5 +1,5 @@
-// Server for the page: static files from src/public, plus the QR login relay
-// (qr-relay.js) under /api/qr/. No storage, no logs of requests, no third-party
+// Server for the page: static files from src/public, plus the login relay
+// (qr-relay.js) under /api/qr/ and /api/token/. No storage, no logs of requests, no third-party
 // dependencies. Every Skland call with a Cred happens in the player's browser.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -80,7 +80,10 @@ function sameOrigin(req) {
 export function createAppServer({ relay = createQrRelay(), now = Date.now } = {}) {
     const limits = {
         start: [createLimiter({ limit: 6, windowMs: MINUTE, now }), createLimiter({ limit: 60, windowMs: MINUTE, now })],
-        check: [createLimiter({ limit: 90, windowMs: MINUTE, now }), createLimiter({ limit: 1200, windowMs: MINUTE, now })]
+        check: [createLimiter({ limit: 90, windowMs: MINUTE, now }), createLimiter({ limit: 1200, windowMs: MINUTE, now })],
+        // A player binds once in a while; the hourly cap keeps token probing off the passport.
+        token: [createLimiter({ limit: 6, windowMs: MINUTE, now }), createLimiter({ limit: 60, windowMs: MINUTE, now }),
+            createLimiter({ limit: 20, windowMs: 60 * MINUTE, now })]
     }
     let inFlight = 0
 
@@ -98,10 +101,12 @@ export function createAppServer({ relay = createQrRelay(), now = Date.now } = {}
         }
         if (!sameOrigin(req)) return reply(403, { error: 'origin' })
         if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return reply(415, { error: 'type' })
-        const [perClient, overall] = limits[action]
+        const [perClient, overall, hourly] = limits[action]
         const client = rateKey(clientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for']))
         // A full global window must not use up a client's own quota as well.
-        if (!overall.available('all') || !perClient.allow(client) || !overall.allow('all')) return reply(429, { error: 'busy' })
+        const allowed = overall.available('all') && (!hourly || hourly.available(client))
+            && perClient.allow(client) && (!hourly || hourly.allow(client)) && overall.allow('all')
+        if (!allowed) return reply(429, { error: 'busy' })
         let body = null
         try { body = await readJson(req) } catch { /* client went away mid-request */ }
         if (body === TOO_LARGE) {
@@ -112,7 +117,10 @@ export function createAppServer({ relay = createQrRelay(), now = Date.now } = {}
         if (inFlight >= MAX_IN_FLIGHT) return reply(503, { error: 'busy' })
         inFlight++
         try {
-            return reply(200, action === 'start' ? await relay.start() : await relay.check(body.ticket))
+            const result = action === 'start' ? await relay.start()
+                : action === 'check' ? await relay.check(body.ticket)
+                    : await relay.exchange(body.token)
+            return reply(200, result)
         } catch (error) {
             return error instanceof RelayError ? reply(error.status, { error: error.reason }) : reply(500, { error: 'internal' })
         } finally {
@@ -126,6 +134,7 @@ export function createAppServer({ relay = createQrRelay(), now = Date.now } = {}
         // becoming an unhandled rejection, which would stop the process.
         if (path === '/api/qr/start') return api(req, res, 'start').catch(() => res.destroy())
         if (path === '/api/qr/check') return api(req, res, 'check').catch(() => res.destroy())
+        if (path === '/api/token/exchange') return api(req, res, 'token').catch(() => res.destroy())
         if (req.method !== 'GET' && req.method !== 'HEAD') {
             res.writeHead(405, { Allow: 'GET, HEAD', ...securityHeaders }).end()
             return

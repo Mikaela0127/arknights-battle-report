@@ -1,9 +1,10 @@
-// QR login relay. Hypergryph's passport (as.hypergryph.com) answers browsers only on
-// Hypergryph's own sites, so the page cannot run the QR steps itself. This relay runs
-// them and returns the one-time Skland authorisation code; the page exchanges that code
-// for a Cred directly with Skland, so the Cred never passes through this server. The
-// account token the passport hands out exists here only for the length of one request:
-// nothing is stored or logged, and the relay keeps no state besides rate counters.
+// Login relay. Hypergryph's passport (as.hypergryph.com) answers browsers only on
+// Hypergryph's own sites, so the page cannot run its steps itself. This relay runs them
+// for QR login, or for an account token the player copied from the official site, and
+// returns only the one-time Skland authorisation code; the page exchanges that code for
+// a Cred directly with Skland, so the Cred never passes through this server. An account
+// token exists here only for the length of one request: nothing is stored or logged,
+// and the relay keeps no state besides rate counters.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
 const PASSPORT = 'https://as.hypergryph.com'
@@ -14,18 +15,38 @@ const UPSTREAM_TIMEOUT_MS = 10_000
 const SCAN_ID = /^[0-9a-f]{32}$/
 // The passport's tokens and codes are base64, standard or URL-safe.
 const CODE = /^[A-Za-z0-9+/=_-]{8,512}$/
+// Account tokens: base64 with '=' only as trailing padding.
+const TOKEN = /^[A-Za-z0-9+/_-]{16,510}={0,2}$/
 
 export class RelayError extends Error {
     /** status: HTTP status for the page; reason: a short machine-readable word. */
-    constructor(status, reason) {
+    constructor(status, reason, upstreamStatus) {
         super(reason)
         this.status = status
         this.reason = reason
+        this.upstreamStatus = upstreamStatus // the passport's HTTP status, if it answered
     }
 }
 
 export function createQrRelay({ fetchImpl = globalThis.fetch, now = Date.now, secret = randomBytes(32) } = {}) {
     const sign = value => createHmac('sha256', secret).update(value).digest()
+
+    /** Trades an account token for a Skland authorisation code; `reason` on refusal. */
+    async function grantCode(token, reason) {
+        let grant
+        try {
+            grant = await upstream('/user/oauth2/v2/grant', { appCode: APP_CODE, type: 0, token }, { 'User-Agent': APP_AGENT })
+        } catch (error) {
+            // 400 (malformed) and 401 (expired or invalid) refuse the token itself; other
+            // failures such as 403 or 429 concern this server, not the token.
+            throw error.upstreamStatus === 400 || error.upstreamStatus === 401 ? new RelayError(502, reason) : error
+        }
+        const code = grant?.data?.code
+        // The grant answer reports success in msg; status may be absent.
+        const granted = grant?.status === 0 || (grant?.status === undefined && grant?.msg === 'OK')
+        if (!granted || typeof code !== 'string' || !CODE.test(code)) throw new RelayError(502, reason)
+        return code
+    }
 
     async function upstream(path, body, headers = {}) {
         let response
@@ -42,7 +63,7 @@ export function createQrRelay({ fetchImpl = globalThis.fetch, now = Date.now, se
         }
         if (!response.ok) {
             await response.body?.cancel().catch(() => {})
-            throw new RelayError(502, 'upstream')
+            throw new RelayError(502, 'upstream', response.status)
         }
         try {
             return await response.json()
@@ -98,12 +119,16 @@ export function createQrRelay({ fetchImpl = globalThis.fetch, now = Date.now, se
             const login = await upstream('/user/auth/v1/token_by_scan_code', { scanCode })
             const token = login?.data?.token
             if (login?.status !== 0 || typeof token !== 'string' || !token) throw new RelayError(502, 'login')
-            const grant = await upstream('/user/oauth2/v2/grant', { appCode: APP_CODE, type: 0, token }, { 'User-Agent': APP_AGENT })
-            const code = grant?.data?.code
-            // The grant answer reports success in msg; status may be absent.
-            const granted = grant?.status === 0 || (grant?.status === undefined && grant?.msg === 'OK')
-            if (!granted || typeof code !== 'string' || !CODE.test(code)) throw new RelayError(502, 'grant')
-            return { status: 'confirmed', code }
+            return { status: 'confirmed', code: await grantCode(token, 'grant') }
+        },
+
+        /**
+         * { code } for an account token the player copied from the official site
+         * (web-api.hypergryph.com/account/info/hg). A refused token is 'rejected'.
+         */
+        async exchange(token) {
+            if (typeof token !== 'string' || !TOKEN.test(token)) throw new RelayError(400, 'token')
+            return { code: await grantCode(token, 'rejected') }
         }
     }
 }
