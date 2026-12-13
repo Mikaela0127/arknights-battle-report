@@ -1,7 +1,7 @@
 # Accounts, server storage and calibration data
 
 Status: proposal, 2026-12-13. Merged from two independent drafts written from
-`docs/accounts-and-data-brief.md`; awaiting a combined review and the owner's
+`docs/accounts-and-data-brief.md`, with a combined review applied; awaiting the owner's
 decisions (section 8). Nothing here is built yet.
 
 ## 1. Two needs, opposite privacy requirements
@@ -47,7 +47,8 @@ raises the publisher's and players' concerns most.
 
 ### Payload
 Built in the browser as `calibrationPayload(matches)` from the existing
-`calibration()` aggregate. Only for players with at least 10 rated matches.
+`calibration()` aggregate. Only for players with at least 10 rated matches, meaning the
+records `rated()` counts: cleared or interrupted runs, tutorial matches left out.
 
 - **Kept:**
   - percentile summaries (p25, p50, p75), coarsened, for kills per round, seconds per
@@ -55,6 +56,9 @@ Built in the browser as `calibrationPayload(matches)` from the existing
     squad quality and size, and rounds cleared or interrupted;
   - matches per active day as a bucket (1, 2–3, 4–7, 8+);
   - a `schema` version, so old clients cannot pollute new anchors.
+  - Sub-strata (a difficulty, a mode, interrupted runs) get percentiles only with at
+    least 3 matches in them; otherwise the field is omitted. A single-match "p25 = p50 =
+    p75" would leak that match's exact values.
 - **Changed:**
   - mode, difficulty and result counts become **proportions**, rounded to 2 decimals;
   - the exact match total becomes a `matchTier` (10–24, 25–49, 50–99, 100+);
@@ -93,25 +97,41 @@ reversible pseudonym, not anonymisation.
 ### Server
 - **Endpoints:** `POST /api/calibration` and `DELETE /api/calibration`. JSON only, under
   4 KB, with the same Origin checks as the relay.
-- **Validation:** a strict schema with no unknown keys. Game-physics invariants:
-  p25 ≤ p50 ≤ p75, proportions sum to 1, values within hard game bounds.
+- **Validation:** a strict schema with no unknown keys; optional strata may be absent.
+  Game-physics invariants:
+  - p25 ≤ p50 ≤ p75;
+  - each proportion lies in [0, 1], and they sum to 1 within ±0.02 (rounding makes
+    1/3 + 1/3 + 1/3 = 0.99);
+  - every value within hard game bounds.
 - **No IP or User-Agent is stored or logged.** Rate limits live in memory only (as in
   the relay), plus a global daily cap.
 - **Storage:** the root filesystem stays read-only. Add a small dedicated volume
-  (`/data`, `noexec,nosuid`) holding one JSON map, keyed by slot and written atomically
-  (temp file, then rename). Node 22's `node:sqlite` is still experimental, and a few
-  hundred rows do not need it.
+  (`/data`, `noexec,nosuid`) holding one JSON map keyed by slot. Node 22's `node:sqlite`
+  is still experimental, and a few hundred rows do not need it.
+  - **Writes are serialised:** every change goes through one in-memory queue.
+  - **Atomic replace:** each write goes to a temp file inside `/data`, then `fsync`, then
+    rename.
+  - **Size cap:** `MAX_SLOTS = 5000` keeps the file and heap well inside 128 MB.
+- **Before launch, check:**
+  - the container's user can write and rename on the volume (fresh volumes are often
+    root-owned);
+  - the reverse proxy writes no access log for `/api/*`. Node not logging IPs means
+    nothing if the proxy does.
 - **Timestamps:** each row keeps only a server-set `YYYY-MM`, used for expiry.
 - **Retention:** rows expire after 180 days, about one season. Published anchors keep
   only derived values.
 
 ### Publishing anchors
 - **Offline:** a local script reads a copy of the data file, computes anchors with
-  robust statistics (medians, trimmed percentiles), and prints histograms, so forged
-  spikes are visible before anything ships.
-- **Cohort floor:** at least 50 slots before replacing the one-player anchors, and at
-  least 30 within any difficulty or mode stratum before using that stratum's figures.
-  (The other draft proposed 100; see decision 4.)
+  robust statistics, and prints histograms, so forged spikes are visible before
+  anything ships.
+- **Robust anchors:** anchors come from trimmed percentiles, or from p25, p50 and p75
+  extended by the interquartile range, never from raw p90, p95 or max. With 30 slots a
+  p90 rests on 3 of them, which a few forged uploads could move.
+- **Cohort floor, in two gates:**
+  - first release at 50 slots overall, and 30 within any difficulty or mode stratum
+    whose figures are used;
+  - recut the anchors again at 100 overall and 50 per stratum.
 - **What gets published:** only anchor values go into the repo, with N and the date.
   Rows are never published.
 
@@ -122,7 +142,11 @@ reversible pseudonym, not anonymisation.
   - Not inside the token or Cred steps: there it would read like a condition of binding,
     or like binding uploading account data.
   - It is a non-blocking card, not a modal over the bind form.
-  - The player can open their report first and come back.
+  - **A clear bind-complete state comes first:** "Synced N matches", with an "Open
+    report" button, shown above the card and visually distinct, so "Agree to share" is
+    never mistaken for finishing the bind.
+  - The player can open their report first and come back. Only "Not now" or "Agree"
+    answers the card; closing the panel or navigating away does not.
   - This keeps the owner's "on the bind page" while separating consent from binding.
 - **Opt-in:** off by default, no pre-ticked box, both buttons equally prominent.
   Binding, sync, reports and backups work the same either way. Declining has no cost,
@@ -139,7 +163,8 @@ reversible pseudonym, not anonymisation.
 - **What withdrawal can and cannot undo:**
   - It stops uploads and deletes the row at once.
   - It cannot find a row whose secret was lost with a wiped browser; that row expires
-    within 180 days.
+    within 180 days. GDPR Art. 11 does not require keeping extra identifying data just
+    to be able to honour such a request.
   - It cannot "un-average" anchors already released.
 
 ### Dialog text (first drafts; the four-language strings go through the two-draft process)
@@ -147,17 +172,17 @@ reversible pseudonym, not anonymisation.
 **繁體中文**
 
 > **幫忙改進雷達與風格判定？**
-> 雷達與風格判定的標準目前只參考了少數玩家的對局。願意的話，瀏覽器會把你的對局整理成匿名統計摘要（例如各難度比例、每回合用時與擊殺的分布），上傳到位於德國的伺服器，保存最多 180 天，用來校準標準。
-> 不會上傳遊戲 UID、暱稱、森空島 Cred、幹員名單、對局時間或隊友的資料。
-> 不同意也能照常使用所有功能；之後可隨時在「資料管理」停用並刪除已上傳的摘要。
+> 目前的判定標準只建立在一位玩家的對局上。若你同意，瀏覽器會把對局整理成匿名統計摘要（例如各難度比例、每回合用時與擊殺的分布），上傳到位於德國的伺服器（最多保存 180 天），之後同步新對局時每週最多更新一次。
+> 摘要不會包含遊戲 UID、暱稱、登入憑證、幹員與策略名稱、對局時間或隊友的資料。
+> 不同意也能照常使用所有功能；之後可隨時在這個瀏覽器的「資料管理」停用，並刪除已上傳的摘要。
 > 查看實際上傳內容 · 隱私說明　［暫時不要］［同意分享］
 
 **English**
 
 > **Help improve the radar and play-style results?**
-> The radar and play-style thresholds are based on very few players' matches so far. If you agree, your browser turns your matches into an anonymous summary (such as difficulty ratios and how long rounds take) and uploads it to a server in Germany, kept for at most 180 days, to recalibrate them.
-> Your game UID, nickname, Skland Cred, operators, match times and teammates' data are never sent.
-> Everything works the same if you decline, and you can turn sharing off and delete your summary at any time under Data.
+> The current thresholds are calibrated on just one player's matches. If you agree, your browser turns your matches into an anonymous summary (such as difficulty ratios and how round times and kills are spread), uploads it to a server in Germany (kept for at most 180 days), and updates it at most weekly as you sync new matches.
+> The summary never includes your game UID, nickname, login credentials, operator or strategy names, match times, or teammates' data.
+> Everything works the same if you decline, and you can turn sharing off and delete your summary from this browser at any time under Data.
 > See exactly what is sent · Privacy notice　[Not now] [Agree to share]
 
 ## 5. Legal and platform exposure (not legal advice)
@@ -168,7 +193,10 @@ reversible pseudonym, not anonymisation.
   - Slot hashes plus the IP address seen during upload make the rows arguably
     pseudonymous, not anonymous, so plan as if GDPR applies:
     - consent as the legal basis (Art. 6(1)(a)), with withdrawal as easy as giving it;
-    - a privacy notice (controller contact, purpose, data, retention, rights);
+    - a privacy notice (controller contact, purpose, data, retention, rights). For PIPL
+      Art. 39 it also names the recipient and how to contact it, the purpose and method,
+      the data categories, and how to exercise rights, rather than relying on the word
+      "Germany" in the card;
     - minimisation and the 180-day expiry.
 - **PIPL (mainland players).**
   - It applies to services offered to people in mainland China. Uploading to Germany is
@@ -177,8 +205,12 @@ reversible pseudonym, not anonymisation.
     that reason.
   - Truly anonymised information falls outside PIPL. The coarsened aggregate is close
     to that, but the deletable slot keeps it pseudonymous.
-  - The 2024 cross-border rules exempt small, non-sensitive volumes from security
-    assessments, but not from consent and notice.
+  - The March 2024 cross-border provisions exempt operators below 100,000 individuals a
+    year (non-sensitive data, not critical infrastructure) from all three transfer
+    mechanisms: security assessment, standard contract and certification. They do not
+    exempt from consent and notice.
+  - Direct collection by an overseas site also sits near PIPL's local-representative rule
+    (Art. 53), which a hobby site cannot realistically meet.
   - Enforcement against a foreign hobby site is untested, and building to the rule is
     cheap.
 - **Publisher terms: the main practical risk.**
@@ -199,7 +231,7 @@ reversible pseudonym, not anonymisation.
 
 | Phase | Work | Server | CSP | Relay |
 |---|---|---|---|---|
-| 0 | Strip other players' data on local save if match cards do not show it; `calibrationPayload()` with tests; JSON preview; privacy notice page; `navigator.storage.persist()` on bind | no | no | no |
+| 0 | Strip other players' data on local save if match cards do not show it, plus a one-time scrub of records already stored; `calibrationPayload()` with tests; JSON preview; privacy notice page; `navigator.storage.persist()` on bind | no | no | no |
 | 1 | `/api/calibration` endpoints, `/data` volume, validation, expiry sweep; consent card and Data-menu toggle | yes: compose volume, review at T3 | no (`connect-src 'self'` already) | no |
 | 2 | Offline recalibration script; release new anchors once the cohort floor is met | no | no | no |
 | 3 (only if asked) | Backup reminders after many unsaved matches; then E2E encrypted sync (AES-256-GCM in the browser, padded blobs, 180-day inactivity expiry) | 3b: yes | no | no |
@@ -224,7 +256,7 @@ does not exist yet would mislead.
 4. Thresholds:
    - at least 10 matches per upload;
    - 180-day retention;
-   - cohort floor of 50 overall and 30 per stratum (or 100, as the other draft
-     proposed).
+   - cohort floor of 50 overall and 30 per stratum for the first anchors, recut at 100
+     and 50.
 5. Strip other players' data from stored multiplayer matches on save?
 6. A non-personal contact address for the privacy notice.
