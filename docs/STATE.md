@@ -10,13 +10,15 @@
   examples in `deploy/` (Caddy HTTPS, verified-digest updates).
 
 ## Next step
-- Published (public repo, tag ruleset); `v0.1.0` released, image public and signed.
-- Deployed v0.2.0 to the user's VPS as a public test (HTTPS, no password, noindex):
+- Public repo (tag ruleset, signed GHCR releases). Deployed v0.2.0 to the user's VPS as a public test (HTTPS, no password, noindex):
   container healthy, Caddy site live, systemd timer installed (every 15 min, first
   run exit 0). The user bound a Cred on the live site without problems. Server facts
   are only in the user's local server-ops log.
-- Next: text review of the activity `grid.*` strings (`src/public/strings.js`); local
-  doc commits not yet pushed (review before push). New releases: tag `vX.Y.Z`.
+- Now: three ways to get a Cred (paste / QR / official-site token). Chosen: token via a
+  console snippet on ak.hypergryph.com; QR via a server relay plus a Shumei-SDK dId
+  sidecar (SDK fetched at run time, sha256-pinned, never in this repo). Waiting on the
+  user's test: does generate_cred_by_code work without dId (decides the sidecar).
+- Later: text review of `grid.*` strings; push local doc commits.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
