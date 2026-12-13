@@ -10,8 +10,8 @@ import { drawShareCard } from './share-card.js'
 import { attachSlider } from './slider.js'
 import { MAX_SEALED, createVaultApi, deriveVault, formatRecoveryCode, newRecoveryCode, readRecoveryCode, seal, unseal } from './vault.js'
 import {
-    MIN_RATED, agree, calibrationPayload, createCalibrationApi, decline, needsConsent, ratedCount, readConsent,
-    shouldUpload, writeConsent
+    CONSENT_KEY, MIN_RATED, agree, calibrationPayload, createCalibrationApi, decline, needsConsent, ratedCount,
+    readConsent, shouldUpload, writeConsent
 } from './calibration.js'
 
 const $ = id => document.getElementById(id)
@@ -494,6 +494,9 @@ function setBusy(busy) {
     $('token-button').disabled = busy || qrPhase === 'binding'
     $('qr-start').disabled = busy || qrPhase !== 'idle'
     $('sync-button').disabled = busy || consentPending || !state.client || !state.uid || !state.archive
+    // The bind that raised the consent card is still finishing: an answer now would lose its import.
+    $('consent-no').disabled = busy
+    $('consent-yes').disabled = busy
     for (const button of $('roles').querySelectorAll('button')) button.disabled = busy || button.dataset.uid === state.uid
     const noArchive = !state.archive
     $('export-button').disabled = busy || noArchive
@@ -1090,7 +1093,7 @@ function renderCalibration() {
 
 /** Queues a quiet upload check; shouldUpload decides whether anything is sent. */
 function requestCalibration() {
-    if (consent?.choice !== 'yes' || !state.archive) return
+    if (needsConsent(consent) || consent.choice !== 'yes' || !state.archive) return
     calibChain = calibChain.then(uploadCalibration).catch(() => {})
 }
 
@@ -1125,27 +1128,28 @@ function withdrawCalibration({ announce = true } = {}) {
         if (!secret) return
         try {
             const deleted = await calibApi.remove(secret)
+            // Switched back on meanwhile: start over with a new slot, and say nothing of the deletion.
+            const again = consent?.choice === 'yes'
             if (consent?.secret === secret) {
-                // Switched back on meanwhile: start over with a new slot.
-                const again = consent.choice === 'yes'
                 saveConsent(again ? agree(null) : decline(null))
                 if (again) requestCalibration()
             }
-            calibNote = announce ? [deleted ? 'calibShare.deleted' : 'calibShare.nothing'] : null
+            calibNote = announce && !again ? [deleted ? 'calibShare.deleted' : 'calibShare.nothing'] : null
         } catch {
-            // The secret stays, so "Delete my contributed data" can try again.
-            calibNote = ['calibShare.err.delete']
+            // The secret stays, so "Delete my contributed data" can try again. Switched
+            // back on meanwhile, the same slot simply goes on being replaced.
+            calibNote = consent?.choice === 'yes' ? null : ['calibShare.err.delete']
         }
         renderCalibration()
     }).catch(() => {})
 }
 
-/** A choice from the consent card or the Data-menu switch. */
-function chooseCalibration(yes) {
+/** A choice from the consent card, the Data-menu switch or the delete button. */
+function chooseCalibration(yes, { announce = !consentPending } = {}) {
     if (yes) {
         saveConsent(agree(consent))
         calibNote = null
-    } else if (consent?.secret) withdrawCalibration({ announce: !consentPending })
+    } else if (consent?.secret) withdrawCalibration({ announce })
     else saveConsent(decline(consent))
     const continueImport = consentPending && syncAfterConsent
     consentPending = false
@@ -1154,14 +1158,30 @@ function chooseCalibration(yes) {
     renderCalibration()
     setBusy(state.busy)
     // Either answer continues the import; the upload check follows the new matches.
-    if (continueImport && state.client) setTimeout(() => void sync(), 0)
+    if (continueImport && state.client) syncWhenIdle(state.client)
     else if (yes) requestCalibration()
 }
 
+/** Starts the held import once whatever holds the archive lock has finished. */
+function syncWhenIdle(client) {
+    if (state.client !== client) return
+    if (state.busy) setTimeout(() => syncWhenIdle(client), 250)
+    else void sync()
+}
+
+/** Deleting is also an answer to a pending consent question: no. */
 function deleteContribution() {
     if (!consent?.secret) return
     if (!confirm(t('calibShare.deleteConfirm'))) return
-    withdrawCalibration()
+    chooseCalibration(false, { announce: true })
+}
+
+/** Another tab changed the choice: follow it, so a withdrawal there stops uploads here. */
+function followConsent(event) {
+    if (event.key !== CONSENT_KEY && event.key !== null) return
+    consent = readConsent(globalThis.localStorage)
+    calibNote = null
+    renderCalibration()
 }
 
 /**
@@ -1169,7 +1189,11 @@ function deleteContribution() {
  * popover would close that popover, and with it the consent card.
  */
 function openDialog(dialog, opener) {
-    const host = opener?.closest('[popover]') ?? document.querySelector('main')
+    const popover = opener?.closest('[popover]')
+    // The menu was closed while the preview was being built: a modal inside a hidden
+    // popover would not show, yet would leave the page inert.
+    if (popover && !popover.matches(':popover-open')) return
+    const host = popover ?? document.querySelector('main')
     if (dialog.parentElement !== host) host.append(dialog)
     if (!dialog.open) dialog.showModal()
 }
@@ -1283,6 +1307,7 @@ async function start() {
     $('consent-yes').addEventListener('click', () => chooseCalibration(true))
     $('calib-toggle').addEventListener('change', event => chooseCalibration(event.target.checked))
     $('calib-delete').addEventListener('click', deleteContribution)
+    globalThis.addEventListener('storage', followConsent)
     for (const button of document.querySelectorAll('[data-calib-preview]')) button.addEventListener('click', () => void openPreview(button))
     for (const button of document.querySelectorAll('[data-privacy]')) button.addEventListener('click', () => openDialog($('privacy-dialog'), button))
     for (const dialog of [$('preview-dialog'), $('privacy-dialog')]) {

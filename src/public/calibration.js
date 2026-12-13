@@ -74,7 +74,8 @@ function byDifficulty(games, pick, bound) {
         const value = pick(match)
         if (value === null) continue
         const key = difficultyKey(match.difficulty)
-        groups.set(key, [...groups.get(key) ?? [], value])
+        if (!groups.has(key)) groups.set(key, [])
+        groups.get(key).push(value)
     }
     const out = {}
     for (const key of [...DIFFICULTIES, 'OTHER']) {
