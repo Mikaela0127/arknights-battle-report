@@ -35,3 +35,6 @@ tmp/
 
 # Local-only copies kept out of iCloud sync and git (third-party code, dependencies)
 *.nosync/
+
+# Agent worktrees (build-review-verify workflow)
+.claude/worktrees/
