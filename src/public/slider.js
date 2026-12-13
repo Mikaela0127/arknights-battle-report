@@ -4,9 +4,10 @@
 // through the CSSOM, which the CSP allows (it forbids style attributes in markup).
 
 const lastBox = new Map() // name → the pill's last box, so a re-rendered row slides on
-const places = new WeakMap() // track → its place(animate) function
+const places = new WeakMap() // track → its place(animate) function, called on a real resize
+const tracks = new Map() // name → the track now showing it
 const resized = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(entries => { for (const entry of entries) places.get(entry.target)?.(false) })
+    ? new ResizeObserver(entries => { for (const entry of entries) places.get(entry.target)?.() })
     : null
 
 /**
@@ -38,12 +39,22 @@ export function attachSlider(track, name) {
         set(box, animate)
         lastBox.set(name, box)
     }
-    places.set(track, place)
+    // Every newly observed element gets one notification at once; only a change of size
+    // (a menu shown, a row rewrapped) re-places the pill, or that first one would stop
+    // the slide below.
+    let size = `${track.offsetWidth}x${track.offsetHeight}`
+    places.set(track, () => {
+        const now = `${track.offsetWidth}x${track.offsetHeight}`
+        if (now !== size) { size = now; place(false) }
+    })
+    const before = tracks.get(name)
+    if (before && before !== track) resized?.unobserve(before)
+    tracks.set(name, track)
     resized?.observe(track)
     const previous = lastBox.get(name)
     if (previous) {
         set(previous, false)
-        requestAnimationFrame(() => requestAnimationFrame(() => place(true)))
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (track.isConnected) place(true) }))
     } else {
         pill.hidden = true
         place(false)

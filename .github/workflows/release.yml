@@ -70,8 +70,15 @@ jobs:
           # have their own, later run. A re-run of an older run is therefore left alone.
           git fetch --quiet --no-tags "https://github.com/$REPOSITORY.git" refs/heads/main
           head="$(git rev-parse FETCH_HEAD)"
-          if [ "$head" = "$SHA" ] || { git merge-base --is-ancestor "$SHA" "$head" \
-              && [ -z "$(git rev-list -n 1 "$SHA..$head" -- src .github/workflows/release.yml)" ]; }; then
+          # newer = the latest later app commit on main; any error here stops the step (set -e
+          # applies to the assignment), so :release is never moved on a failed check.
+          newer=unknown
+          if [ "$head" = "$SHA" ]; then
+            newer=""
+          elif git merge-base --is-ancestor "$SHA" "$head"; then
+            newer="$(git rev-list -n 1 "$SHA..$head" -- src .github/workflows/release.yml)"
+          fi
+          if [ -z "$newer" ]; then
             docker tag "$image:build-$build" "$image:release"
             docker push "$image:release"
           else
