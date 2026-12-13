@@ -31,5 +31,7 @@
   backup create, restore, clear, turn off locally, delete; role pick; 375 px.
 - 2026-12-13: run 49140795431 passed; backups enabled on the server (volume + VAULT_DIR);
   live `/api/vault` create, read, delete with a random id: 200, 200, 200, then 404.
-- 2026-12-13, integration branch: `(cd src && npm test)` 120/120; preview `battle-report-dev`
-  with CALIBRATION_DIR: toggle on uploads on load, delete leaves `{}`; consent card layout.
+- 2026-12-13, main after merge `e66e5f6`: `(cd src && npm test)` 120/120. Before the merge, preview
+  `battle-report-dev` (CALIBRATION_DIR set): upload on load, delete leaves `{}`, four languages.
+- The calibration worktree `.claude/worktrees/calib-main` and the `wf/20261213-calib/*` branches
+  are merged and can be removed (ask first).
