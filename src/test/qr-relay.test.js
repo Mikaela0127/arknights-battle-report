@@ -26,6 +26,12 @@ const confirmed = {
     '/user/oauth2/v2/grant': { status: 0, data: { code: 'grant-code-123' } }
 }
 
+test('grant codes may be standard base64 and success may come as msg OK', async () => {
+    const relay = createQrRelay({ fetchImpl: passport({ ...confirmed, '/user/oauth2/v2/grant': { msg: 'OK', data: { code: 'ab+c/d9EF==' } } }).fetchImpl })
+    const { ticket } = await relay.start()
+    assert.deepEqual(await relay.check(ticket), { status: 'confirmed', code: 'ab+c/d9EF==' })
+})
+
 test('start gives a fixed-scheme QR text and a signed ticket', async () => {
     const { fetchImpl, calls } = passport(confirmed)
     const relay = createQrRelay({ fetchImpl })
@@ -82,7 +88,9 @@ test('upstream failures become 502 without detail', async () => {
         { ...confirmed, '/general/v1/scan_status': new Error('net') },
         { ...confirmed, '/user/auth/v1/token_by_scan_code': { status: 1, msg: 'no' } },
         { ...confirmed, '/user/oauth2/v2/grant': { status: 0, data: { code: 'bad code!' } } },
-        { ...confirmed, '/user/oauth2/v2/grant': undefined }
+        { ...confirmed, '/user/oauth2/v2/grant': undefined },
+        { ...confirmed, '/user/oauth2/v2/grant': { msg: 'OK', data: {} } },
+        { ...confirmed, '/user/oauth2/v2/grant': { status: 1, msg: 'OK', data: { code: 'grant-code-123' } } }
     ]) {
         const relay = createQrRelay({ fetchImpl: passport(answers).fetchImpl })
         const { ticket } = await relay.start()

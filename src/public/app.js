@@ -311,7 +311,7 @@ function qrErrorText(error) {
         busy: t('err.qrBusy'),
         network: t('err.qrNetwork'),
         expired: t('qr.expired')
-    }[error?.reason] ?? t('err.qrFailed')
+    }[error?.reason] ?? `${t('err.qrFailed')} [${/^[a-z0-9_-]{1,20}$/i.test(String(error?.reason)) ? error.reason : 'client'}]`
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))

@@ -126,6 +126,8 @@ test('credFromCode posts the code to Skland and returns only a well-formed Cred'
         calls.push({ url, options })
         return new Response(JSON.stringify(body), { status: 200 })
     }
+    assert.equal(await credFromCode('ab+c/d9EF==', { fetchImpl: answer({ code: 0, data: { cred: 'x1' } }) }), 'x1')
+    calls.length = 0
     const cred = await credFromCode('grant-code-123', { fetchImpl: answer({ code: 0, data: { cred: 'abcCRED', token: 't' } }), now: () => 1765500000000 })
     assert.equal(cred, 'abcCRED')
     assert.equal(calls[0].url, SKLAND_ORIGIN + '/web/v1/user/auth/generate_cred_by_code')

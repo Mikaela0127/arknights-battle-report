@@ -13,15 +13,15 @@
 - Public repo (tag ruleset, signed GHCR releases). v0.2.0 deployed as a public test
   (HTTPS, no password, noindex), updated by a timer; Cred binding works live.
   Server facts are only in the user's local server-ops log.
-- v0.3.0 (tagged 2026-12-13, picked up by the timer): three binding methods: paste Cred; QR via the
-  stateless relay `src/qr-relay.js`; official-site console snippet. Reviewed in three
-  rounds. Next: the user tests a real QR scan and the official-site snippet live.
-- Later: text review of `grid.*` strings.
+- v0.3.0 live: Cred paste and official-site snippet work; QR fails after the app
+  confirms. Uncommitted fix (`src/qr-relay.js`, `src/public/skland.js`): base64 grant
+  codes, grant success via msg 'OK', reason code in the error. T3 review running. Next: commit, tag `v0.3.1` on the
+  user's go; user retries a scan. Later: `grid.*` text review.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
 - Images unseen with real metadata (hosts: bbs/web.hycdn.cn); ja alliance terms unverified.
-- No grid month labels; B服 untested; no QR login; Chrome may offer to save the Cred field (untested).
+- No grid month labels; B服 untested; Chrome may offer to save the Cred field (untested).
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.

@@ -12,7 +12,8 @@ const APP_AGENT = 'Skland/2.2.0 (com.hypergryph.skland; build:200200057; Android
 const SCAN_LIFETIME_MS = 100_000
 const UPSTREAM_TIMEOUT_MS = 10_000
 const SCAN_ID = /^[0-9a-f]{32}$/
-const CODE = /^[A-Za-z0-9_-]{8,256}$/
+// The passport's tokens and codes are base64, standard or URL-safe.
+const CODE = /^[A-Za-z0-9+/=_-]{8,512}$/
 
 export class RelayError extends Error {
     /** status: HTTP status for the page; reason: a short machine-readable word. */
@@ -99,7 +100,9 @@ export function createQrRelay({ fetchImpl = globalThis.fetch, now = Date.now, se
             if (login?.status !== 0 || typeof token !== 'string' || !token) throw new RelayError(502, 'login')
             const grant = await upstream('/user/oauth2/v2/grant', { appCode: APP_CODE, type: 0, token }, { 'User-Agent': APP_AGENT })
             const code = grant?.data?.code
-            if (grant?.status !== 0 || !CODE.test(code)) throw new RelayError(502, 'grant')
+            // The grant answer reports success in msg; status may be absent.
+            const granted = grant?.status === 0 || (grant?.status === undefined && grant?.msg === 'OK')
+            if (!granted || typeof code !== 'string' || !CODE.test(code)) throw new RelayError(502, 'grant')
             return { status: 'confirmed', code }
         }
     }

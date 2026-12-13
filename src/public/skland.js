@@ -43,7 +43,7 @@ export async function signHeaders(token, path, query, timestamp, subtle = global
     return { ...profile, sign: md5Hex(hex), language: 'zh-hans-CN' }
 }
 
-const GRANT_CODE = /^[A-Za-z0-9_-]{8,256}$/
+const GRANT_CODE = /^[A-Za-z0-9+/=_-]{8,512}$/ // base64, standard or URL-safe
 
 /**
  * Trades a one-time Hypergryph authorisation code (from QR login) for a Cred. The
