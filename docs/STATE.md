@@ -8,17 +8,13 @@
 - Live: recovery-code backups and the anonymous calibration upload (2026-12-13; see
   `docs/accounts-and-data.md`, 4 rows on 2026-12-14), the 3D entry animation and art pass
   (run 49186989108), play style v2 (run 49194965662, `docs/play-style-v2.md`).
-- Branch `design/site-controls` (not merged): restores the shape scale and translucency taken
-  from the owner's site (the art pass had set all radii to 6/4/3px), a mint accent in light,
-  intro replays on theme switch; draft `docs/design-system.md`.
-- Live since 2026-12-14 (run 49194965662): play style v2 (`docs/play-style-v2.md`):
-  `playStyle()` in `report-core.js`, reword button, stamps on the card and share image, `style.*` copy.
+- Design locked 2026-12-14 (`docs/design-system.md`, owner-approved): site-derived shape
+  scale and translucency, mint accent in light, intro replays on theme switch. Merged, not pushed.
 - 2026-12-14: widening to a comprehensive Arknights report (folder renamed from
   `arknights-battle-report`). 集成戰略 report v1 in progress on its own worktree branch
   (`rogue-report`); not merged.
 
 ## Next step
-- Owner approves the design branch → mark `docs/design-system.md` approved, merge into main.
 - 集成戰略 v1: finish on its branch (`docs/rogue-report.md` there), then owner review and merge.
 - At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
 
@@ -30,9 +26,10 @@
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
 - Whether to rename the GitHub repo, image and site title (server pulls by image name).
-- Approval of the design branch; any major visual change needs it (`docs/design-system.md`).
+- Any major visual change needs the owner's approval first (`docs/design-system.md`).
+- Push the design merge to main (a push deploys).
 
 ## Last verified
 - 2026-12-14: `(cd src && npm test)` 132/132; run 49300107498 passed; live `report-core.js` has `[394, 0]`.
-- Design branch: 132/132; preview `docker build -t arknights-battle-report:design src`, port 3002:
-  light, dark, 375 px, Data menu; computed radii match the token table.
+- Design: 132/132; preview of the merged styles, light, dark, 375 px, Data menu, theme
+  switch both ways; text contrast 4.6:1 or better in light.

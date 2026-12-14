@@ -1,8 +1,8 @@
 # Design system
 
-Status: **draft, awaiting the owner's approval** (2026-12-14). Once approved, this file
-is binding. Any major visual change (see "Changes that need approval") needs the
-owner's explicit approval first, in chat, before it is built.
+Status: **approved by the owner on 2026-12-14; binding.** Any major visual change (see
+"Changes that need approval") needs the owner's explicit approval first, in chat,
+before it is built.
 
 The source of truth for values is the token block at the top of
 `src/public/styles.css`. This file says what the tokens are for and which rules do not
