@@ -249,7 +249,7 @@ function unbind() {
     $('update-status').textContent = ''
     showError('update-error', '')
     // An update for this client never releases the lock once unbound: release it here.
-    // A delete in progress keeps it until it finishes.
+    // A delete or login in progress keeps it until it finishes.
     if (state.updating) {
         state.updating = null
         setBusy(false)
@@ -376,9 +376,10 @@ async function startQr() {
         try {
             if (!await bindCred(cred, current)) return
         } finally {
-            if (current()) setBusy(false)
+            // Always: an unbind during the last steps of bindCred() leaves the lock to it.
+            setBusy(false)
         }
-        stopQr({ force: true })
+        if (current()) stopQr({ force: true })
     } catch (error) {
         if (!current()) return
         qrPhase = 'idle'

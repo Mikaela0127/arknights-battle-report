@@ -23,8 +23,6 @@
 - No grid month labels; B服 untested; `grid.*` strings await text review; backup blobs unpadded.
 - Offline anchor script with the early-anchor blend not written (`docs/accounts-and-data.md` §8).
 - 集成戰略 runs are not in JSON export, backups or calibration yet (owner decision).
-- Stronghold `app.js` (left alone on purpose): a failed QR login leaves the Cred and token
-  buttons disabled; unbinding during "Clear" unlocks early. Fixed in `rogue/app.js` only.
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
@@ -36,4 +34,4 @@
 - 2026-12-14 (branch): `(cd src && npm test)` → 158/158. Then `docker build -t
   arknights-battle-report:dev src` + preview `battle-report-dev` at `/rogue/` with synthetic
   runs and a stubbed Skland: bind, update, unbind mid-update, failed QR, four languages,
-  dark, 375 px; `/` intact.
+  dark, 375 px. `/`: failed QR, unbind mid-sync and mid-clear (login lock fixes).

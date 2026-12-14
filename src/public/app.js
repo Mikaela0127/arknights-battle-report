@@ -43,6 +43,7 @@ const state = {
     range: 'month', // every visit opens on the last 30 days
     reportData: { matches: [], resources: [], names: nameIndex([]) },
     busy: false,
+    syncing: null, // the client a sync is running for
     archive: null,
     viewSeq: 0
 }
@@ -363,7 +364,7 @@ function stopQr({ force = false } = {}) {
     $('qr-status').textContent = ''
     showError('qr-error', '')
     $('qr-start').textContent = t('qr.start')
-    $('qr-start').disabled = state.busy
+    renderLoginButtons() // the paste-Cred and token buttons wait on a confirmed QR login
 }
 
 function qrErrorText(error) {
@@ -417,9 +418,10 @@ async function startQr() {
         try {
             if (!await bindCred(cred, current)) return
         } finally {
-            if (current()) setBusy(false)
+            // Always: an unbind during the last steps of bindCred() leaves the lock to it.
+            setBusy(false)
         }
-        stopQr({ force: true })
+        if (current()) stopQr({ force: true })
     } catch (error) {
         if (!current()) return
         qrPhase = 'idle'
@@ -427,7 +429,7 @@ async function startQr() {
         $('qr-status').textContent = ''
         showError('qr-error', qrErrorText(error))
         $('qr-start').textContent = t('qr.restart')
-        $('qr-start').disabled = state.busy
+        renderLoginButtons()
     }
 }
 
@@ -484,15 +486,25 @@ function unbind() {
     renderAccountButton()
     $('sync-status').textContent = ''
     showError('sync-error', '')
-    setBusy(false)
+    // A sync for this client never releases the lock once unbound: release it here.
+    // An import, delete, backup or login in progress keeps it until it finishes.
+    if (state.syncing) {
+        state.syncing = null
+        setBusy(false)
+    } else setBusy(state.busy)
     void refreshArchiveView()
+}
+
+/** The three login buttons: locked while busy and while a confirmed QR login finishes. */
+function renderLoginButtons() {
+    $('bind-button').disabled = state.busy || qrPhase === 'binding'
+    $('token-button').disabled = state.busy || qrPhase === 'binding'
+    $('qr-start').disabled = state.busy || qrPhase !== 'idle'
 }
 
 function setBusy(busy) {
     state.busy = busy
-    $('bind-button').disabled = busy || qrPhase === 'binding'
-    $('token-button').disabled = busy || qrPhase === 'binding'
-    $('qr-start').disabled = busy || qrPhase !== 'idle'
+    renderLoginButtons()
     $('sync-button').disabled = busy || consentPending || !state.client || !state.uid || !state.archive
     // The bind that raised the consent card is still finishing: an answer now would lose its import.
     $('consent-no').disabled = busy
@@ -547,6 +559,7 @@ async function sync() {
     const { client, uid } = state
     const stillBound = () => state.client === client
     setBusy(true)
+    state.syncing = client
     showError('sync-error', '')
     $('sync-status').textContent = t('sync.running')
     try {
@@ -593,7 +606,10 @@ async function sync() {
             showError('sync-error', errorText(error))
         }
     } finally {
-        if (stillBound()) setBusy(false)
+        if (stillBound()) {
+            state.syncing = null
+            setBusy(false)
+        }
         await loadStoredRoles()
         await refreshArchiveView()
     }
