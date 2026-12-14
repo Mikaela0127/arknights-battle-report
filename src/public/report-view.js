@@ -68,7 +68,7 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
     // latest match picks one, so a page and its share image agree until the data changes.
     // The reword button steps every pick to the next synonym.
     const style = playStyle(matches, figures.axes)
-    const seed = seedOf([[...new Set(matches.map(match => match.uid))].sort().join(','), range, style.n, matches.at(-1).end ?? 0].join('|'))
+    const seed = seedOf([[...new Set(matches.map(match => match.uid))].sort().join(','), range, style.n, matches.at(-1)?.end ?? 0].join('|'))
     const nationName = style.nation ? t(`style.nation.${style.nation}`) : null
     const describe = offset => {
         const choose = (key, slot, params = {}) => pick(t(key, params).split('|').map(text => text.trim()).filter(Boolean), seed, slot, offset)

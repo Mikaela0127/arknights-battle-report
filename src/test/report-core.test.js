@@ -136,6 +136,15 @@ test('stamps follow a fixed order and stop at two', () => {
     assert.deepEqual(stamps(chained).map(([key]) => key), ['marathon'])
 })
 
+test('untimed matches and missing round counts do not skew stamps or tenacity', () => {
+    const untimed = Array.from({ length: 6 }, (_, i) => ({ ...make(i), strategy: `band_${i}`, start: null, end: null }))
+    assert.deepEqual(stamps(untimed), [])
+    // Interrupted runs without a round count still count as interrupted, so this is not a finisher.
+    const lost = Array.from({ length: 4 }, (_, i) => make(i, { completeState: 0, passRound: '' }))
+    const games = [...lost, ...Array.from({ length: 6 }, (_, i) => make(10 + i))]
+    assert.equal(styleOf(games).dims.tenacity, null) // 40% interrupted, none with rounds to time
+})
+
 test('pick is stable for a seed and steps with the offset', () => {
     const variants = ['a', 'b', 'c']
     assert.equal(pick(variants, 7, 'mod'), pick(variants, 7, 'mod'))

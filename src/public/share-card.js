@@ -211,7 +211,7 @@ function heading(ctx, text, y, font) {
     return y + 32
 }
 
-/** The grade badge, then up to two stamps as outlined tags; tags that do not fit are dropped. */
+/** The grade badge, then up to two stamps as outlined tags, shortened to fit the row. */
 function badgeRow(ctx, card, y, font) {
     const size = 76
     let x = PAD
@@ -238,9 +238,11 @@ function badgeRow(ctx, card, y, font) {
         }
     }
     font(28, 700)
-    for (const text of (card.stamps ?? []).slice(0, 2)) {
+    for (const stamp of (card.stamps ?? []).slice(0, 2)) {
+        const room = CARD_WIDTH - PAD - x - 40
+        if (room < 80) break
+        const text = clip(ctx, stamp, room) // a long strategy name is shortened, not dropped
         const width = ctx.measureText(text).width + 40
-        if (x + width > CARD_WIDTH - PAD) break
         ctx.strokeStyle = COLORS.accent
         ctx.lineWidth = 3
         ctx.strokeRect(x + 1.5, y + 9.5, width - 3, size - 19)

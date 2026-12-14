@@ -293,9 +293,10 @@ function challengeTier(games) {
 function tenacityTier(games) {
     const known = games.filter(match => match.won !== null)
     if (known.length < 5) return null
-    const interrupted = known.filter(match => !match.won && match.rounds !== null)
-    const rate = interrupted.length / known.length
+    const rate = known.filter(match => !match.won).length / known.length
     if (rate < 0.15) return tierOf('finisher', 2)
+    // When an interruption happened needs its round count.
+    const interrupted = known.filter(match => !match.won && match.rounds !== null)
     const typical = typicalRounds(games)
     if (interrupted.length < 3 || !typical) return null
     const early = shareOf(interrupted.filter(match => match.rounds <= typical(match.difficulty) / 3).length, interrupted.length)
@@ -366,10 +367,9 @@ export function dominantNation(games) {
     return top >= 0.45 && first[1] >= 1.8 * second[1] && top - runnerUp >= 0.2 ? first[0] : null
 }
 
-/** Longest run of matches each starting within 12 minutes of the previous end: [count, ms]. */
-function longestSession(games) {
+/** Whether one session (each match starting within 12 minutes of the previous end) ran 6 matches or 3.5 hours. */
+function marathon(games) {
     const timed = games.filter(match => match.start !== null && match.end !== null).sort((a, b) => a.start - b.start)
-    let best = [0, 0]
     let first = null
     let count = 0
     let lastEnd = null
@@ -377,12 +377,13 @@ function longestSession(games) {
         if (lastEnd === null || match.start - lastEnd > 12 * MINUTE) {
             first = match.start
             count = 0
+            lastEnd = match.end
         }
         count++
-        lastEnd = Math.max(lastEnd ?? 0, match.end)
-        best = [Math.max(best[0], count), Math.max(best[1], lastEnd - first)]
+        lastEnd = Math.max(lastEnd, match.end)
+        if (count >= 6 || lastEnd - first >= 3.5 * 60 * MINUTE) return true
     }
-    return best
+    return false
 }
 
 /** Up to two stamps, in a fixed order: [key, params]. */
@@ -396,14 +397,14 @@ export function stamps(games) {
     if (hidden >= 5 && cleared.length && shareOf(cleared.filter(match => match.bosses?.hidden > 0).length, cleared.length) >= 0.35) {
         found.push(['hunter', { n: hidden }])
     }
-    const [chain, span] = longestSession(games)
-    if (chain >= 6 || span >= 3.5 * 60 * MINUTE) found.push(['marathon', { n: chain }])
-    const night = games.filter(match => {
-        const at = new Date(match.start ?? match.end)
+    if (marathon(games)) found.push(['marathon', {}])
+    const startTimes = games.map(match => match.start ?? match.end).filter(time => time !== null)
+    const night = startTimes.filter(time => {
+        const at = new Date(time)
         const minutes = at.getHours() * 60 + at.getMinutes()
         return minutes >= 60 && minutes < 330
     }).length
-    if (games.length >= 4 && night / games.length >= 0.35) found.push(['night', { n: night }])
+    if (startTimes.length >= 4 && night / startTimes.length >= 0.35) found.push(['night', { n: night }])
     return found.slice(0, 2)
 }
 
