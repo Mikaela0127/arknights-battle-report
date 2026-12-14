@@ -12,6 +12,7 @@ rules plus statistics over only moving the existing alliance text. Rules live in
 - `how.eval.eggs` no longer describes the nation title; `how.ally.nation` does.
 - Doctrine (alliances against lineup) stays on the overall tab: it compares two radar axes.
 - Grade, stamps and highlights stay on the overall tab.
+- The top-alliance list shows only from 3 matches with alliance data, like the title.
 
 ## Sample
 Matches with alliance data (`bondInfo` present), tutorial matches excluded. Under 3: an
@@ -20,11 +21,12 @@ onboarding title. The nation landslide keeps its own gate (6 matches with allian
 ## Dimensions
 | Dim | Data | Tiers (first match wins) | Rank |
 |---|---|---|---|
-| Focus (noun) | share of the top alliance among those matches; distinct alliances | bare: alliances active in < 30% · loyal >= 60% · favourite >= 40% · roamer: < 25% and >= 6 alliances · balanced | bare 2, loyal 2 (3 at >= 80%), favourite 1, roamer 2, balanced 0 |
-| Depth (modifier) | radar synergy score | deep >= 68 · light < 38 · steady | 2 / 2 / 0 |
+| Focus (noun) | share of the top alliance among those matches; distinct alliances | bare: alliances active in < 30% · loyal >= 60% · favourite >= 40% · roamer: <= 25% and >= 6 alliances · balanced | bare 2, loyal 2 (3 at >= 80%), favourite 1, roamer 2, balanced 0 |
+| Depth (modifier) | radar synergy score; none for bare | deep >= 68 · light < 38 · steady | 2 / 2 / 0 |
 | Mix (modifier) | additional share of activations of a known kind; needs 6 | additional >= 50% · core <= 15% · mixed | 2 / 1 / 0 |
 
-- Title: the modifier comes from depth or mix, whichever ranks higher (ties: depth).
+- Title: the modifier comes from depth or mix, whichever ranks higher; on a tie the seed
+  picks one, so both modifier sets are reachable and the reword button can switch them.
 - Nation title: the landslide replaces the noun; with 區 as well, `{nation}大區`.
 - Lines: the focus line (the landslide line when a nation leads), then depth, then mix.
 - Wording uses the same seed and reword button as the overall tab; the button rewords both.
@@ -35,8 +37,8 @@ results, otherwise —) and the highest tier reached (`allianceTier`, counted as
 cannot be determined).
 
 ## Share image
-Follows the tab on screen: title, lines and the heading `ally.shareHeading`. Grade and
-stamps stay.
+Follows the tab on screen: title, lines and the heading `ally.shareHeading`. On the
+alliance tab the stamps and highlights (overall) are left out; the grade stays.
 
 ## Provisional
 The thresholds for focus and mix are first guesses, not calibrated against uploads.

@@ -102,7 +102,9 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         const noun = ally.qu && nationName ? t('style.quNation', { nation: nationName })
             : nationName ? t(`style.landslide.${ally.nation}`)
                 : choose(`ally.noun.${ally.focus.tier}`, 'ally.noun')
-        const title = ally.lead ? t('style.name', { modifier: choose(`ally.mod.${ally.lead}.${ally[ally.lead].tier}`, 'ally.mod'), noun }) : noun
+        // Depth and mix tied for the modifier: the seed (and reword) picks one.
+        const lead = ally.leads.length ? pick(ally.leads, seed, 'ally.lead', offset) : null
+        const title = lead ? t('style.name', { modifier: choose(`ally.mod.${lead}.${ally[lead].tier}`, 'ally.mod'), noun }) : noun
         const lines = [
             nationName ? choose('style.line.landslide', 'landslide', { nation: nationName }) : choose(`ally.line.focus.${ally.focus.tier}`, 'ally.line.focus', favourite),
             ally.depth ? choose(`ally.line.depth.${ally.depth.tier}`, 'ally.line.depth') : null,
@@ -124,10 +126,13 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
     }))
     const letterGrade = grade(figures.axes)
     let shareCard = null
+    // The share image follows the tab; stamps and highlights belong to the overall tab.
     const shareFields = () => ({
         styleHeading: styleTab === 'alliance' ? t('ally.shareHeading') : t('eval.heading'),
         typeName: described[styleTab].title,
-        traits: described[styleTab].lines
+        traits: described[styleTab].lines,
+        stamps: styleTab === 'alliance' ? [] : stampTexts,
+        highlights: styleTab === 'alliance' ? [] : highlightLines
     })
     const panels = {}
     const titleNodes = {}
@@ -160,7 +165,7 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         highlightLines.length ? el('ul', 'highlights', ...highlightLines.map(line => el('li', '', line))) : null,
         footnote(sampleText('eval.sample'), ['how.eval.dims', 'how.eval.title', 'how.eval.hq', 'how.eval.eggs', 'how.eval.grade', 'how.eval.undecided', 'how.eval.unofficial']
             .map(key => t(key)), t))
-    const topRows = ally.top.map(entry => el('li', '',
+    const topRows = (ally.n >= 3 ? ally.top : []).map(entry => el('li', '',
         el('strong', '', name(names.alliances, entry.id)), ' ',
         t('ally.topRow', {
             share: percent.format(entry.share),
@@ -283,10 +288,8 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
             period: `${t(`range.${range}`)} · ${sampleText('eval.sample')}`,
             notEnough: figures.enough ? null : t('report.notEnough', { n: integer.format(figures.sample) }),
             ...shareFields(),
-            stamps: stampTexts,
             grade: letterGrade && figures.enough ? letterGrade : null,
             gradeLabel: t('eval.grade', { grade: '' }).trim(),
-            highlights: highlightLines,
             radarHeading: t('radar.heading'),
             axes: AXES.map(axis => ({ label: t(`radar.${axis}`), score: figures.axes[axis] ? Math.round(figures.axes[axis].score) : null })),
             tiles: tileData,

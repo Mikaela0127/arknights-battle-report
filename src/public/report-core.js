@@ -440,7 +440,7 @@ export function playStyle(matches, axes) {
 
 /**
  * The alliance side of the play style (docs/alliance-style.md): { n, focus, depth, mix as
- * { tier, rank } or null, lead ('depth' | 'mix' | null), favourite ({ id, share } or null),
+ * { tier, rank } or null, leads (the dimensions tied for the modifier: 'depth', 'mix'), favourite ({ id, share } or null),
  * nation, qu, top: up to three { id, n, share, wins, known, bestTier } }. Counts only
  * matches with alliance data; n < 3 means too few to evaluate.
  */
@@ -462,7 +462,7 @@ export function allianceStyle(matches, axes, { allianceKind = new Map(), charBon
     const top = ranked.slice(0, 3).map(entry => ({ ...entry, share: shareOf(entry.n, n) }))
     const known = games.filter(match => match.won !== null).length
     const result = {
-        n, focus: null, depth: null, mix: null, lead: null, favourite: null, top,
+        n, focus: null, depth: null, mix: null, leads: [], favourite: null, top,
         nation: dominantNation(games),
         qu: known >= 8 && axes.win !== null && axes.win !== undefined && axes.win.score < 30
     }
@@ -474,13 +474,13 @@ export function allianceStyle(matches, axes, { allianceKind = new Map(), charBon
     if (shareOf(withAny, n) < 0.3) result.focus = tierOf('bare', 2)
     else if (share >= 0.6) result.focus = tierOf('loyal', share >= 0.8 ? 3 : 2)
     else if (share >= 0.4) result.focus = tierOf('favourite', 1)
-    else if (share < 0.25 && ranked.length >= 6) result.focus = tierOf('roamer', 2)
+    else if (share <= 0.25 && ranked.length >= 6) result.focus = tierOf('roamer', 2)
     else result.focus = tierOf('balanced', 0)
     if (top[0] && result.focus.tier !== 'bare') result.favourite = { id: top[0].id, share }
 
-    // Depth: the radar synergy score (tier points per match).
+    // Depth: the radar synergy score (tier points per match); meaningless when alliances are rare.
     const synergy = axes.synergy?.score ?? null
-    if (synergy !== null) {
+    if (synergy !== null && result.focus.tier !== 'bare') {
         result.depth = synergy >= 68 ? tierOf('deep', 2) : synergy < 38 ? tierOf('light', 2) : tierOf('steady', 0)
     }
 
@@ -498,8 +498,10 @@ export function allianceStyle(matches, axes, { allianceKind = new Map(), charBon
         const extra = additional / (core + additional)
         result.mix = extra >= 0.5 ? tierOf('additional', 2) : extra <= 0.15 ? tierOf('core', 1) : tierOf('mixed', 0)
     }
-    result.lead = ['depth', 'mix'].filter(key => result[key])
-        .reduce((best, key) => (best === null || result[key].rank > result[best].rank ? key : best), null)
+    // The modifier's source: the higher rank; on a tie the view picks one by seed.
+    const ranks = ['depth', 'mix'].filter(key => result[key])
+    const best = Math.max(-1, ...ranks.map(key => result[key].rank))
+    result.leads = ranks.filter(key => result[key].rank === best)
     return result
 }
 

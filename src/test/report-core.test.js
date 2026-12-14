@@ -282,22 +282,29 @@ test('allianceStyle: focus, depth, mix, top alliances and gates', () => {
     assert.equal(style.favourite.id, 'siracusaShip') // in all six
     assert.equal(style.depth.tier, 'deep')
     assert.equal(style.mix.tier, 'core')
-    assert.equal(style.lead, 'depth') // rank 2 beats rank 1
+    assert.deepEqual(style.leads, ['depth']) // rank 2 beats rank 1
     assert.deepEqual(style.top.map(entry => [entry.id, entry.n, entry.wins, entry.known]), [['siracusaShip', 6, 5, 6], ['yanShip', 5, 4, 5]])
     // Mostly additional alliances: mix 'additional'; no synergy score: no depth.
     const extra = Array.from({ length: 6 }, (_, i) => withBonds(i, ['extraA', i % 2 ? 'extraB' : 'yanShip']))
     const extraStyle = allianceStyle(extra, { win: null }, { allianceKind: kind })
     assert.equal(extraStyle.mix.tier, 'additional')
     assert.equal(extraStyle.depth, null)
-    assert.equal(extraStyle.lead, 'mix')
+    assert.deepEqual(extraStyle.leads, ['mix'])
+    // Equal ranks: both, for the view to pick by seed.
+    assert.deepEqual(allianceStyle(extra, { synergy: { score: 20 } }, { allianceKind: kind }).leads, ['depth', 'mix'])
     // Almost no alliances activated: bare, and no favourite.
     const bare = Array.from({ length: 5 }, (_, i) => withBonds(i, i === 0 ? ['yanShip'] : []))
     assert.equal(allianceStyle(bare, axes).focus.tier, 'bare')
     assert.equal(allianceStyle(bare, axes).favourite, null)
+    assert.equal(allianceStyle(bare, axes).depth, null) // no depth without alliances
     // Six or more alliances, none above 25%: roamer.
     const ids = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8']
     const roam = ids.map((id, i) => withBonds(i, [id]))
     assert.equal(allianceStyle(roam, axes).focus.tier, 'roamer')
+    // Exactly 25% still counts as roaming.
+    const quarter = [...ids, ...ids.slice(0, 1)].map((id, i) => withBonds(i, [id]))
+    assert.equal(allianceStyle([...roam, withBonds(8, ['a1'])], axes).focus.tier, 'roamer') // 2 of 9 = 22%
+    assert.equal(allianceStyle(quarter.slice(0, 8).map((m, i) => withBonds(i, [i < 2 ? 'a1' : ids[i]])), axes).focus.tier, 'roamer') // 2 of 8 = 25%
     // Tutorial matches and matches without alliance data do not count.
     const local = [...loyal.slice(0, 2), withBonds(9, ['yanShip'], { modeType: 'LOCAL' }), make(10, { bondInfo: null })]
     assert.equal(allianceStyle(local, axes).n, 2)
