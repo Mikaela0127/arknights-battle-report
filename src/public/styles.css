@@ -13,12 +13,16 @@
     --text: #17201d;
     --muted: #56625e;
     --line: #d6ddda;
-    --accent: #007a5e;
+    /* Fluorescent green as in the dark theme (owner, 2026-12-14). It fills; text and
+       thin lines in the accent hue use the deeper --accent-strong, since the
+       fluorescent green on white is too faint to read. */
+    --accent: #00ffc4;
     --accent-strong: #006a52;
-    --accent-text: #ffffff;
-    --accent-soft: #d9f3ec;
+    --accent-text: #092920;
+    --accent-soft: #d4fff4;
+    --radar-fill: 0.5;
     --control: #e3e8e6;
-    --control-selected: #d0efe5;
+    --control-selected: #b8fdeb;
     --control-shadow: 0 1px 4px rgb(0 70 54 / 0.12);
     --focus: rgb(0 122 94 / 0.24);
     --glass: rgb(238 241 240 / 0.95);
@@ -26,7 +30,7 @@
     --shadow: 0 16px 40px rgb(16 40 33 / 0.14);
     --danger: #b42318;
     --win: #007a5e;
-    --win-band: #dff3ec;
+    --win-band: #d4fff4;
     --loss: #c0392b;
     --loss-band: #f8e3e0;
     --code: #eaeeec;
@@ -46,6 +50,7 @@
     --accent-strong: #00ffc4;
     --accent-text: #092920;
     --accent-soft: #0f2e26;
+    --radar-fill: 0.22;
     --control: #262b29;
     --control-selected: #0f3a2f;
     --control-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
@@ -175,8 +180,8 @@ h3 { margin: 0 0 4px; font-size: 1rem; }
 
 button, .button {
     font: inherit; font-size: 0.95rem; cursor: pointer; text-decoration: none; display: inline-block;
-    padding: 6px 14px; border-radius: var(--control-inner-radius); border: 1px solid var(--accent-strong);
-    background: var(--accent-strong); color: var(--accent-text);
+    padding: 6px 14px; border-radius: var(--control-inner-radius); border: 1px solid var(--accent);
+    background: var(--accent); color: var(--accent-text);
 }
 button.secondary, .button.secondary { background: var(--accent-soft); border-color: transparent; color: var(--accent-strong); }
 button.secondary:hover, .button.secondary:hover { background: color-mix(in srgb, var(--accent) 22%, var(--accent-soft)); }
@@ -274,7 +279,7 @@ footer button.link-button { color: var(--muted); font-size: 0.85rem; }
 .radar-chart { width: 100%; max-width: 340px; height: auto; overflow: visible; }
 .radar-ring { fill: none; stroke: var(--line); }
 .radar-spoke { stroke: var(--line); }
-.radar-shape { fill: var(--accent); fill-opacity: 0.22; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.radar-shape { fill: var(--accent); fill-opacity: var(--radar-fill); stroke: var(--accent-strong); stroke-width: 2; stroke-linejoin: round; }
 .radar-label { fill: var(--muted); font-size: 11px; }
 .radar-label.missing { opacity: 0.5; }
 .radar-score { fill: var(--text); font-weight: 600; }
@@ -302,7 +307,7 @@ footer button.link-button { color: var(--muted); font-size: 0.85rem; }
 .day-grid.calendar .cell { border-radius: var(--cell-radius); display: flex; align-items: flex-start; justify-content: flex-end; padding: 4px 6px; box-sizing: border-box; }
 .weekday { text-align: center; font-size: 0.75rem; }
 .day-num { font-size: 0.75rem; line-height: 1; color: var(--muted); }
-.cell.level-3 .day-num, .cell.level-4 .day-num { color: var(--card); }
+.cell.level-3 .day-num, .cell.level-4 .day-num { color: var(--accent-text); }
 .cell { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--code); }
 .cell.level-1 { background: color-mix(in srgb, var(--accent) 30%, var(--code)); }
 .cell.level-2 { background: color-mix(in srgb, var(--accent) 55%, var(--code)); }
@@ -356,7 +361,7 @@ footer button.link-button { color: var(--muted); font-size: 0.85rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 0.78rem; padding: 1px 8px; border-radius: var(--pill-radius); border: 1px solid var(--line); color: var(--muted); }
 .chip.d-abyss { color: var(--loss); border-color: currentColor; }
-.chip.d-fast { color: var(--accent); border-color: currentColor; }
+.chip.d-fast { color: var(--accent-strong); border-color: currentColor; }
 .match-strategy { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
 .strategy-icon { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--code); }
 .match-main { display: grid; gap: 10px; }
@@ -378,7 +383,7 @@ footer button.link-button { color: var(--muted); font-size: 0.85rem; }
 .alliance-icon { width: 20px; height: 20px; object-fit: contain; }
 .alliance .layer { color: var(--muted); }
 .alliance .tier { font-weight: 700; font-size: 0.72rem; padding: 0 4px; border-radius: 3px; background: var(--code); }
-.alliance.tier-2 .tier { background: var(--accent-strong); color: var(--accent-text); }
+.alliance.tier-2 .tier { background: var(--accent); color: var(--accent-text); }
 
 /* ---------- share image ---------- */
 .share-button { margin-left: auto; }

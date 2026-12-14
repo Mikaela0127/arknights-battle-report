@@ -21,9 +21,23 @@ mikaela79.com (`Mikaela0127.github.io`, `src/styles/global.css`).
 - Its focus ring is 3px of the accent colour at 24% opacity, offset 2px.
 
 Colours, fonts and the game trim are this project's own:
-- the green accent and the dark grey with fluorescent green in dark mode, chosen by
-  the owner on 2026-12-12 after the official colours;
+- the fluorescent green accent `#00ffc4` with dark grey in dark mode, chosen by the
+  owner on 2026-12-12 after the official colours; since 2026-12-14 the light theme uses
+  the same fluorescent green (owner's request);
 - the tactical trim, requested by the owner on 2026-12-13.
+
+## Colour roles
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `--accent` | `#00ffc4` | `#00ffc4` | fills: primary buttons, chart marks, calendar cells, trim |
+| `--accent-text` | `#092920` | `#092920` | text on an `--accent` fill |
+| `--accent-strong` | `#006a52` | `#00ffc4` | text and thin lines in the accent hue |
+| `--accent-soft`, `--control-selected` | fluorescent tints | dark green tints | secondary buttons, badges, the segmented-control selection |
+
+- Never set text in `--accent` on a light surface: fluorescent green on white is about
+  1.3:1. Accent-coloured text uses `--accent-strong`, which reads at 4.5:1 or better.
+- The entry animation's light palette keeps its own ink green (`--ia`).
 
 ## Shape scale
 
