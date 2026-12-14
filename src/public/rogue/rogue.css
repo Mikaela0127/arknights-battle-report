@@ -7,12 +7,53 @@
 .topic-switch > button { padding: 5px 12px; display: inline-flex; align-items: baseline; gap: 6px; }
 .topic-switch > button.empty { color: color-mix(in srgb, var(--muted) 75%, transparent); }
 .topic-count { font-size: 0.72rem; font-variant-numeric: tabular-nums; color: var(--muted); }
-.topic-head { display: grid; gap: 8px; }
-.topic-head .topic-title { margin: 0; }
-/* Theme art from Skland (topics[].pic): a wide banner, cropped, never stretched. */
-.topic-art {
-    display: block; width: 100%; aspect-ratio: 4 / 1; max-height: 160px; object-fit: cover;
-    border-radius: var(--panel-radius); border: 1px solid var(--line); background: var(--code);
+/* Theme banner: name and headline figures over Skland's theme art (topics[].pic),
+   which fades in from the right. */
+.topic-hero {
+    position: relative; overflow: hidden; isolation: isolate; display: grid;
+    padding: 18px 22px; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    border-radius: var(--panel-radius);
+    background: linear-gradient(110deg, var(--raised) 45%, var(--accent-soft));
+}
+.hero-art {
+    position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: 0.35;
+    mask-image: linear-gradient(90deg, transparent 20%, #000 75%);
+}
+.hero-text { display: grid; gap: 4px; }
+.hero-text .topic-title { margin: 0; font-size: 1.35rem; }
+.hero-text .note { margin: 0; }
+.hero-figures { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-top: 10px; }
+.hero-figure { display: grid; align-content: start; }
+.hero-label { font-size: 0.78rem; color: var(--muted); }
+.hero-value { font-size: 2rem; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hero-sub { font-size: 0.78rem; color: var(--accent-strong); font-weight: 600; }
+@media (max-width: 600px) {
+    .topic-hero { padding: 14px; }
+    .hero-value { font-size: 1.6rem; }
+    .hero-figures { gap: 8px 20px; }
+}
+/* The secondary averages: one row, split by hairlines. */
+.stat-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    border: 1px solid var(--line); border-radius: var(--panel-radius); background: var(--raised); overflow: hidden;
+}
+.strip-item { display: grid; align-content: start; gap: 2px; padding: 10px 14px; box-shadow: -1px 0 0 var(--line); }
+.strip-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Clear-rate bars under difficulty and squad rows. */
+.most-text { display: grid; flex: 1; min-width: 0; }
+.most-bar { display: block; height: 5px; margin-top: 3px; border-radius: var(--pill-radius); background: var(--control); overflow: hidden; }
+.most-bar > i { display: block; height: 100%; width: calc(var(--w, 0) * 100%); background: var(--accent); border-radius: inherit; }
+/* Most-used operators as a wall of avatars with their run counts. */
+.op-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px 6px; }
+.roster-cell { display: grid; gap: 3px; min-width: 0; }
+.roster-cell .op { border-color: var(--line); }
+.roster-name { font-size: 0.7rem; text-align: center; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 900px) { .rogue-report .most-grid { grid-template-columns: 1fr 1fr 1.4fr; } }
+/* A run's collectibles as a row of small icons. */
+.relic-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.strip-relic {
+    width: 30px; height: 30px; object-fit: contain; padding: 2px; box-sizing: border-box;
+    border-radius: var(--icon-radius); background: var(--code); border: 1px solid var(--line);
 }
 .topic-title { font-size: 1.1rem; }
 .topic-title::before {

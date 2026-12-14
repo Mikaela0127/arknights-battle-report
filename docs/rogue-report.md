@@ -33,7 +33,14 @@ unchecked; see "Unverified".
   level bottom right, six-star edge in the accent). Each picture is read from the first
   image field a record has (`core.js` `IMAGE_FIELDS`) and kept only if it is https on a
   Hypergryph host, the CSP `img-src` set; otherwise, or when it fails to load, the tile
-  shows the name's first two characters.
+  shows the name's first two characters. Skland sends no operator or collectible
+  pictures, so those come from the game CDN by asset id (`operatorPicture`,
+  `itemPicture`); squads have no CDN icon and keep their initials.
+- Layout per theme (owner-approved 2026-12-14): a banner with the theme name, span and
+  four headline figures over the faded theme art (no operator portraits, at the
+  owner's request); the four averages as one strip; difficulty and squad rows with a
+  clear-rate bar; most-used operators as an avatar wall with run counts; each run card
+  adds a row of collectible icons under its squad.
 - Entry animation (`rogue/intro.js`, CSS at the end of `rogue.css`): the Stronghold
   page's overlay, HUD, title and leave transition, with a run map in place of the 8×8
   board: nodes drop in, one route lights up node by node to the boss, gyroscope rings

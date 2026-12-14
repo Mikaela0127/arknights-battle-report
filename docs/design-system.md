@@ -107,6 +107,8 @@ Allowed and drawn only from theme tokens:
   The Integrated Strategies site plays its own variant with the same overlay, HUD, timing
   and rules: a run map whose route lights up to the boss in place of the 8×8 board
   (owner's request and approval, 2026-12-14).
+  Its theme banner carries the tile accent edge; the 2026-12-14 report layout there was
+  owner-approved from before/after screenshots (`docs/rogue-report.md`, "Layout").
 
 Trim decorates surfaces; it never changes their shape or translucency.
 

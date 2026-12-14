@@ -72,18 +72,17 @@ export function renderRogueReport(root, { stored, infos, topicId, limit, t, lang
     const topicRuns = runs.filter(run => run.topicId === shown).sort(byNewest)
     const topicStored = stored.filter(run => run.topicId === shown)
     const info = infos.find(item => item.topicId === shown) ?? null
-    const banner = picture(topic.pic, 'topic-art')
-    const parts = [switcher, el('div', 'topic-head' + (banner ? ' has-art' : ''), banner, el('h3', 'topic-title', topic.name))]
-
-    if (!topicRuns.length) parts.push(el('p', 'note', t('rogue.topicEmpty')))
+    const parts = [switcher]
+    if (!topicRuns.length) parts.push(hero(topic, null, []), el('p', 'note', t('rogue.topicEmpty')))
     else {
         const stats = topicStats(topicRuns)
-        parts.push(el('p', 'note', t('rogue.span', {
+        const span = t('rogue.span', {
             n: integer.format(stats.runs),
             from: stats.first === null ? '—' : shortDate.format(stats.first),
             to: stats.last === null ? '—' : shortDate.format(stats.last)
-        })))
-        parts.push(tiles(stats, { t, integer, decimal, percent }), lists(stats, { t, integer, percent }))
+        })
+        const figures = tiles(stats, { t, integer, decimal, percent })
+        parts.push(hero(topic, span, figures.slice(0, 4)), strip(figures.slice(4)), lists(stats, { t, integer, percent }))
     }
     parts.push(careerBlock(info, { t, integer }))
     if (topicRuns.length) parts.push(runList(topicRuns, info, { limit, t, language, integer, onShowAll }))
@@ -123,17 +122,56 @@ function tiles(stats, { t, integer, decimal, percent }) {
         { label: t('rogue.tile.avgBoss'), value: avg.boss.value === null ? '—' : decimal.format(avg.boss.value), sub: coverage(avg.boss) },
         { label: t('rogue.tile.avgScore'), value: avg.score.value === null ? '—' : integer.format(Math.round(avg.score.value)), sub: coverage(avg.score) }
     ]
-    return el('div', 'tiles', ...data.map(({ label, value, sub }) =>
-        el('div', 'tile', el('span', 'tile-label', label), el('strong', 'tile-value', value), sub ? el('span', 'tile-sub', sub) : null)))
+    return data
+}
+
+/** The theme's banner: its name and headline figures over Skland's theme art. */
+function hero(topic, span, figures) {
+    const art = picture(topic.pic, 'hero-art')
+    return el('section', 'topic-hero' + (art ? ' has-art' : ''), art,
+        el('div', 'hero-text',
+            el('h3', 'topic-title', topic.name),
+            span ? el('p', 'note', span) : null,
+            figures.length ? el('div', 'hero-figures', ...figures.map(({ label, value, sub }) => el('div', 'hero-figure',
+                el('span', 'hero-label', label), el('strong', 'hero-value', value), sub ? el('span', 'hero-sub', sub) : null))) : null))
+}
+
+/** The secondary averages in one compact row. */
+function strip(figures) {
+    return el('div', 'stat-strip', ...figures.map(({ label, value, sub }) =>
+        el('div', 'strip-item', el('span', 'tile-label', label), el('strong', 'strip-value', value), sub ? el('span', 'tile-sub', sub) : null)))
+}
+
+/** A thin bar filled to `share` (0..1); the width goes in through the CSSOM, not markup. */
+function bar(share) {
+    const fill = el('i', '')
+    fill.style.setProperty('--w', String(Math.max(0, Math.min(1, share))))
+    return el('span', 'most-bar', fill)
 }
 
 function lists(stats, { t, integer, percent }) {
+    // Difficulty and squad rows carry a bar of their clear rate.
     const column = (heading, items, line, detail, empty, note = null) => el('div', 'most-column', el('h4', '', heading),
         items.length
             ? el('ol', '', ...items.map(item => el('li', '', item.image !== undefined ? picture(item.image, 'most-icon', '', el('span', 'most-icon most-fallback', initials(line(item)))) : null,
-                el('span', 'most-text', el('span', 'most-name', line(item)), el('span', 'note', detail(item))))))
+                el('span', 'most-text', el('span', 'most-name', line(item)), el('span', 'note', detail(item)),
+                    item.known ? bar(item.wins / item.known) : null))))
             : el('p', 'note', empty),
         note ? el('p', 'note', note) : null)
+    // Operators as a wall of avatars, each with its run count.
+    const roster = items => el('div', 'most-column most-roster', el('h4', '', t('rogue.operators')),
+        items.length
+            ? el('div', 'op-roster', ...items.slice(0, 12).map(op => {
+                const cell = el('div', 'roster-cell',
+                    el('div', 'op', picture(op.image, 'op-avatar', op.name, el('span', 'op-fallback', initials(op.name))),
+                        el('span', 'op-equips', `×${integer.format(op.n)}`)),
+                    el('span', 'roster-name', op.name))
+                cell.title = `${op.name} · ${runsText(op)}`
+                return cell
+            }))
+            : el('p', 'note', t('rogue.none')),
+        stats.opSample && stats.opSample < stats.runs
+            ? el('p', 'note', t('rogue.opCoverage', { n: integer.format(stats.opSample), m: integer.format(stats.runs) })) : null)
     const runsText = item => t('rogue.runs', { n: integer.format(item.n) })
     return el('div', 'report-block most',
         el('div', 'most-grid',
@@ -143,9 +181,7 @@ function lists(stats, { t, integer, percent }) {
             column(t('rogue.squads'), stats.squads, item => item.name,
                 item => [runsText(item), item.known ? t('rogue.tile.rate', { rate: percent.format(item.wins / item.known) }) : null].filter(Boolean).join(' · '),
                 t('rogue.none')),
-            column(t('rogue.operators'), stats.operators, item => item.name, runsText, t('rogue.none'),
-                stats.opSample && stats.opSample < stats.runs
-                    ? t('rogue.opCoverage', { n: integer.format(stats.opSample), m: integer.format(stats.runs) }) : null)))
+            roster(stats.operators)))
 }
 
 function careerBlock(info, { t, integer }) {
@@ -203,9 +239,23 @@ function runCard(run, relics, { t, language, integer }) {
     const main = el('div', 'match-main',
         run.summary.length ? summaryLine(run.summary) : null,
         operatorTiles(fielded(run), t),
+        relicStrip(run.relicIds, relics),
         countText.length ? el('p', 'note run-counts', countText.join(' · ')) : null,
         runDetails(run, relics, t, integer))
     return el('article', `match-card run-card ${result}`, band, el('div', 'match-body', side, main))
+}
+
+/** The run's collectibles as a row of icons (names on hover); those without a picture are left to Details. */
+function relicStrip(ids, relics, max = 14) {
+    const icons = ids.map(id => ({ id, url: relics.pictures.get(id) || itemPicture(id) })).filter(item => item.url)
+    if (!icons.length) return null
+    const shown = icons.slice(0, max).map(({ id, url }) => {
+        const name = relics.names.get(id) ?? id
+        const icon = picture(url, 'strip-relic', name)
+        icon.title = name
+        return icon
+    })
+    return el('div', 'relic-strip', ...shown, icons.length > max ? el('span', 'note', `+${icons.length - max}`) : null)
 }
 
 /** Skland's own sentence about the run; its highlighted pieces in bold. Text nodes only. */
