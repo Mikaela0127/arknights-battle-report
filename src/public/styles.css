@@ -73,7 +73,7 @@ button, .button, select, summary { touch-action: manipulation; }
 body {
     margin: 0; color: var(--text); background-color: var(--bg);
     background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 40px 40px; background-attachment: fixed;
+    background-size: 40px 40px;
 }
 
 .top {
@@ -449,7 +449,6 @@ footer button.link-button { color: var(--muted); font-size: 0.85rem; }
 /* ---------- entry animation (intro.js) ----------
    Dark by default; the light theme gets a blueprint palette. Only shown while
    html[data-intro="play"]. Colours come from the --i* tokens below. */
-@property --hole { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 .intro { display: none; }
 html[data-intro="play"] { overflow: hidden; }
 html[data-intro="play"] .intro {
@@ -504,9 +503,9 @@ html[data-theme="light"][data-intro="play"] .intro {
 .intro-board i.alt { background: rgb(var(--face-rgb) / 0.085); }
 .intro.run .intro-board i { opacity: 1; transform: translateZ(var(--h)); }
 /* Side faces of each block, hanging from its near edges down to the board. */
-.intro-board i::before, .intro-board i::after { content: ""; position: absolute; background: rgb(var(--face-rgb) / 0.07); }
-.intro-board i::before { left: -1px; right: -1px; top: 100%; height: var(--h); transform-origin: top; transform: rotateX(-90deg); }
-.intro-board i::after { top: -1px; bottom: -1px; left: 100%; width: var(--h); transform-origin: left; transform: rotateY(90deg); }
+.intro-board i.lit::before, .intro-board i.lit::after { content: ""; position: absolute; }
+.intro-board i.lit::before { left: -1px; right: -1px; top: 100%; height: var(--h); transform-origin: top; transform: rotateX(-90deg); }
+.intro-board i.lit::after { top: -1px; bottom: -1px; left: 100%; width: var(--h); transform-origin: left; transform: rotateY(90deg); }
 /* Deployment markers rise last, as glowing pillars. */
 .intro-board i.lit {
     background: var(--ia); border-color: var(--ia); box-shadow: 0 0 22px var(--ia-glow);
@@ -515,12 +514,17 @@ html[data-theme="light"][data-intro="play"] .intro {
 .intro-board i.lit::before, .intro-board i.lit::after { background: linear-gradient(rgb(var(--ia-rgb) / 0.85), rgb(var(--ia-rgb) / 0.12)); }
 /* A scan band sweeps the board once it has formed. */
 .intro-board::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateZ(3px);
-    background: linear-gradient(90deg, transparent, rgb(var(--ia-rgb) / 0.4), transparent) no-repeat;
-    background-size: 28% 100%; background-position: -40% 0; opacity: 0;
+    content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28%; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgb(var(--ia-rgb) / 0.4), transparent);
+    transform: translateZ(3px);
 }
 .intro.run .intro-board::after { animation: intro-scan 1.3s ease-in-out 1.25s both; }
-@keyframes intro-scan { 0% { opacity: 1; background-position: -40% 0; } 100% { opacity: 1; background-position: 140% 0; } }
+/* The band is 28% wide: 257% of its width carries it to the far edge, inside the board. */
+@keyframes intro-scan {
+    0% { opacity: 0; transform: translateZ(3px) translateX(0); }
+    12%, 88% { opacity: 1; }
+    100% { opacity: 0; transform: translateZ(3px) translateX(257%); }
+}
 /* Gyroscope core above the board's centre. */
 .intro-core { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
 .intro-core i {
@@ -577,13 +581,10 @@ html[data-theme="light"][data-intro="play"] .intro {
     opacity: 0.7; transform: scaleX(0); transform-origin: left;
 }
 .intro.run .intro-progress { transform: scaleX(1); transition: transform 2.9s linear; }
-/* Leaving: the board flies past the camera and a ring opens onto the page. */
-.intro.leave {
-    pointer-events: none; animation: intro-open 0.75s cubic-bezier(0.7, 0, 0.3, 1) forwards;
-    -webkit-mask-image: radial-gradient(circle at 50% 55%, transparent var(--hole), #000 calc(var(--hole) + 0.5%));
-    mask-image: radial-gradient(circle at 50% 55%, transparent var(--hole), #000 calc(var(--hole) + 0.5%));
-}
-@keyframes intro-open { 0% { --hole: 0%; } 80% { opacity: 1; } 100% { --hole: 80%; opacity: 0; } }
+/* Leaving: the board flies past the camera while the whole scene fades out.
+   The selector outranks html[data-intro="play"] .intro, which also sets animation. */
+html[data-intro="play"] .intro.leave { pointer-events: none; animation: intro-open 0.75s cubic-bezier(0.6, 0, 0.4, 1) forwards; }
+@keyframes intro-open { 0% { opacity: 1; } 35% { opacity: 1; } 100% { opacity: 0; scale: 1.06; } }
 .intro.leave .intro-camera {
     opacity: 0; transform: translateY(-7vmin) rotateX(57deg) rotateZ(70deg) scale(2.2);
     transition: transform 0.75s cubic-bezier(0.6, 0, 0.4, 1), opacity 0.45s ease 0.2s;

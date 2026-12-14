@@ -11,11 +11,15 @@
 
     let seen = false
     try { seen = sessionStorage.getItem(KEY) === '1' } catch { /* storage blocked: play */ }
-    if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // A tab opened in the background would hold the scroll lock unseen: skip there too.
+    if (seen || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const root = document.documentElement
     root.dataset.intro = 'play'
 
     const remember = () => { try { sessionStorage.setItem(KEY, '1') } catch { /* ignore */ } }
+    const release = () => { delete root.dataset.intro }
+    // Whatever happens below, the page is never left locked.
+    setTimeout(() => { if (root.dataset.intro === 'play') { document.getElementById('intro')?.remove(); release() } }, 7500)
 
     function buildBoard(board) {
         const centre = (SIZE - 1) / 2
@@ -40,14 +44,15 @@
 
     function start() {
         const overlay = document.getElementById('intro')
-        if (!overlay) { delete root.dataset.intro; return }
-        buildBoard(overlay.querySelector('.intro-board'))
+        const board = overlay?.querySelector('.intro-board')
+        if (!board) { overlay?.remove(); release(); return }
+        buildBoard(board)
 
         let leaving = false
         let holdTimer = 0
         const finish = () => {
             overlay.remove()
-            delete root.dataset.intro
+            release()
         }
         const leave = () => {
             if (leaving) return
@@ -66,11 +71,15 @@
 
         // Two frames, so the starting pose is painted before the transitions run.
         requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (!overlay.isConnected) return // already removed by the safety timer
             overlay.classList.add('run')
             holdTimer = setTimeout(leave, HOLD_MS)
         }))
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true })
-    else start()
+    const safeStart = () => {
+        try { start() } catch { document.getElementById('intro')?.remove(); release() }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeStart, { once: true })
+    else safeStart()
 })()
