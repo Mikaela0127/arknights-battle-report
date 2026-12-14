@@ -24,7 +24,7 @@
   read the calibration file, recompute anchors every 3 players until 30.
 
 ## Known broken / left alone
-- Anchors calibrated on one player only; recheck when more data exists.
+- Anchors calibrated on one player only. main has unpushed docs commits; push with the next change.
 - Images unseen with real metadata (hosts: bbs/web.hycdn.cn); ja alliance terms unverified.
 - No grid month labels; B服 untested; `grid.*` strings await text review; backup blobs unpadded.
 
