@@ -233,8 +233,13 @@ footer { max-width: 1040px; margin: 0 auto 32px; padding: 0 16px; color: var(--m
 .style-switch button { padding: 3px 12px; font-size: 0.85rem; }
 .ally-top { margin: 10px 0 4px; }
 .ally-top-heading { margin: 0 0 4px; font-size: 0.85rem; color: var(--muted); }
-.ally-top ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
+/* Core and additional alliances side by side, stacked when the panel is narrow. */
+.ally-top-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px 16px; }
+.ally-top-kind { margin: 0 0 4px; font-size: 0.8rem; font-weight: 600; }
+.ally-top ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
 .ally-top li { font-size: 0.9rem; }
+.ally-top-figures { display: block; font-size: 0.8rem; color: var(--muted); }
+.ally-top-empty { margin: 0; font-size: 0.8rem; color: var(--muted); }
 .range-switch button { padding: 5px 12px; }
 .report-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 760px) { .report-top { grid-template-columns: minmax(0, 1fr); } }

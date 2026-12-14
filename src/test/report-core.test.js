@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
     dayGrid, grade, highlights, longestStreak, mostUsed, nameIndex, radar, readMatch, scale,
-    selectRange, shade, summary, playStyle, pick, seedOf, stamps, dominantNation, weekDays, allianceStyle
+    selectRange, shade, summary, playStyle, pick, seedOf, stamps, dominantNation, weekDays, allianceStyle, NATIONS
 } from '../public/report-core.js'
 
 const HOUR = 3_600_000
@@ -277,14 +277,19 @@ test('allianceStyle: core alliances only, focus, depth, top alliances and gates'
     const axes = { win: { score: 60 } }
     // Two matches: too few.
     assert.equal(allianceStyle([withBonds(0, ['yanShip']), withBonds(1, ['yanShip'])], axes, { allianceKind: kind }).focus, null)
-    // yan in 5 of 6 (83%) and siracusa in all six; additional ones and 绝技 never count.
+    // yan in 5 of 6 and siracusa in all six (6 of 11 appearances); additional ones and
+    // 绝技 never count towards focus.
     const loyal = Array.from({ length: 6 }, (_, i) => withBonds(i, i === 5 ? ['siracusaShip', 'suntShip', 'extraA'] : ['yanShip', 'siracusaShip', 'suntShip', 'extraA'], i === 0 ? { completeState: 0 } : {}))
     const style = allianceStyle(loyal, axes, { allianceKind: kind })
-    assert.deepEqual([style.focus.tier, style.focus.rank], ['loyal', 3])
+    assert.deepEqual([style.focus.tier, style.focus.rank], ['loyal', 2])
     assert.equal(style.favourite.id, 'siracusaShip')
     assert.deepEqual(style.top.map(entry => [entry.id, entry.n, entry.wins, entry.known]), [['siracusaShip', 6, 5, 6], ['yanShip', 5, 4, 5]])
     assert.equal(style.depth, null) // no squads: tiers unknown
     assert.deepEqual(style.leads, [])
+    // The additional list leaves out 绝技 and alliances of unknown kind.
+    assert.deepEqual(style.topExtra.map(entry => [entry.id, entry.n]), [['extraA', 6]])
+    assert.equal(style.coreCount, 2)
+    assert.deepEqual(allianceStyle(loyal.slice(0, 3).map((match, i) => withBonds(i, ['yanShip', 'mystery'])), axes, { allianceKind: kind }).focus.rank, 3)
     // Only 绝技 and additional alliances active: bare, whatever the kind map says.
     const sideOnly = Array.from({ length: 5 }, (_, i) => withBonds(i, ['suntShip', 'extraA']))
     assert.equal(allianceStyle(sideOnly, axes, { allianceKind: kind }).focus.tier, 'bare')
@@ -296,12 +301,12 @@ test('allianceStyle: core alliances only, focus, depth, top alliances and gates'
     // Depth: share of matches outside 极速 where a core alliance reached tier 2 (six operators).
     const charBonds = new Map(['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].map(id => [id, ['yanShip']]))
     const squadOf = size => ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].slice(0, size).map(charId => ({ charId, mergeLevel: 0, chessInfo: { chessLevel: 1 }, equips: [] }))
-    const deep = Array.from({ length: 5 }, (_, i) => withBonds(i, ['yanShip'], { chessSquad: squadOf(i < 2 ? 6 : 3) })) // 2 of 5 = 40%
+    const deep = Array.from({ length: 5 }, (_, i) => withBonds(i, ['yanShip'], { chessSquad: squadOf(i < 4 ? 6 : 3) })) // 4 of 5 = 80%
     assert.deepEqual(allianceStyle(deep, axes, { charBonds }).depth, { tier: 'deep', rank: 2 })
     assert.deepEqual(allianceStyle(deep, axes, { charBonds }).leads, ['depth'])
-    const steady = Array.from({ length: 5 }, (_, i) => withBonds(i, ['yanShip'], { chessSquad: squadOf(i < 1 ? 6 : 3) })) // 20%
+    const steady = Array.from({ length: 5 }, (_, i) => withBonds(i, ['yanShip'], { chessSquad: squadOf(i < 2 ? 6 : 3) })) // 40%
     assert.equal(allianceStyle(steady, axes, { charBonds }).depth.tier, 'steady')
-    const light = Array.from({ length: 5 }, (_, i) => withBonds(i, ['yanShip'], { chessSquad: squadOf(3) }))
+    const light = Array.from({ length: 5 }, (_, i) => withBonds(i, ['yanShip'], { chessSquad: squadOf(i < 1 ? 6 : 3) })) // 20%
     assert.equal(allianceStyle(light, axes, { charBonds }).depth.tier, 'light')
     // 极速 matches do not count for depth: two left is too few.
     const fast = light.map((match, i) => (i < 3 ? { ...match, difficulty: 'FAST' } : match))
@@ -310,11 +315,29 @@ test('allianceStyle: core alliances only, focus, depth, top alliances and gates'
     const bare = Array.from({ length: 5 }, (_, i) => withBonds(i, i === 0 ? ['yanShip'] : [], { chessSquad: squadOf(6) }))
     assert.equal(allianceStyle(bare, axes, { charBonds }).focus.tier, 'bare')
     assert.equal(allianceStyle(bare, axes, { charBonds }).depth, null)
-    // Six or more core alliances, none above 25% (exactly 25% included): roamer.
-    const nations = ['yanShip', 'sargonShip', 'victoriaShip', 'kjeragShip', 'egirShip', 'siracusaShip', 'kazimierzShip', 'ursusShip']
-    const roam = nations.map((id, i) => withBonds(i, [id]))
-    assert.equal(allianceStyle(roam, axes).focus.tier, 'roamer')
-    assert.equal(allianceStyle(nations.map((id, i) => withBonds(i, [i < 2 ? 'yanShip' : id])), axes).focus.tier, 'roamer') // 2 of 8 = 25%
+    // Focus works on shares of core-alliance appearances. Counts per alliance -> matches.
+    const nations = Object.keys(NATIONS)
+    const spread = counts => counts.flatMap((count, a) => Array.from({ length: count }, () => nations[a]))
+        .map((id, i) => withBonds(i, [id]))
+    const focusOf = counts => allianceStyle(spread(counts), axes).focus.tier
+    assert.equal(focusOf([2, 2, 2, 2, 2, 2, 2, 2, 2, 2]), 'roamer') // even over ten
+    assert.equal(focusOf([1, 1, 1, 1, 1, 1, 1, 1]), 'roamer') // eight, effective number 8
+    assert.equal(focusOf([1, 1, 1, 1, 1, 1, 1]), 'balanced') // seven are too few for roamer
+    assert.equal(focusOf([2, 2, 2, 2, 2]), 'balanced') // 20% each
+    assert.equal(focusOf([3, 2, 2, 2, 2]), 'favourite') // 3 of 11 = 27%
+    assert.equal(focusOf([3, 2, 2, 2, 2, 2, 2, 2, 1, 1]), 'favourite') // 16%, 1.5x the next
+    assert.equal(focusOf([3, 3, 2, 2, 2, 2, 2, 2, 2, 1]), 'roamer') // 14%, no clear lead
+    assert.equal(focusOf([3, 3, 3, 3, 2]), 'balanced') // 21%, tied with the next
+    assert.equal(focusOf([5, 5]), 'balanced') // a tie is no favourite
+    assert.equal(focusOf([4, 4, 4]), 'balanced')
+    assert.equal(focusOf([6, 4]), 'loyal') // 60%, 1.5x the next
+    assert.equal(focusOf([3, 3, 2, 2, 2, 2, 2, 2]), 'roamer') // eight, effective number 7.7
+    // Matches without a core alliance still count in the base: 2 of 10 matches is no loyalty.
+    const sparse = [...spread([2, 1]), ...Array.from({ length: 7 }, (_, i) => withBonds(20 + i, ['suntShip']))]
+    assert.equal(allianceStyle(sparse, axes).focus.tier, 'favourite') // 20% of matches, 2x the next
+    // Without metadata, non-nation alliances other than 绝技 fill the additional column.
+    assert.deepEqual(allianceStyle(loyal, axes).topExtra.map(entry => entry.id), ['extraA'])
+    assert.equal(focusOf([4, 3, 3, 3, 3, 2]), 'favourite') // 4 of 18 = 22.2%
     // Tutorial matches and matches without alliance data do not count.
     const local = [...loyal.slice(0, 2), withBonds(9, ['yanShip'], { modeType: 'LOCAL' }), make(10, { bondInfo: null })]
     assert.equal(allianceStyle(local, axes).n, 2)

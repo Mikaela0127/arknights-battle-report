@@ -98,7 +98,13 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
     const describeAlliance = offset => {
         const choose = chooser(offset)
         if (ally.n < 3 || !ally.focus) return { title: choose('ally.onboarding', 'ally.title'), lines: [choose('ally.line.onboarding', 'ally.line')] }
-        const favourite = ally.favourite ? { alliance: name(names.alliances, ally.favourite.id), share: percent.format(ally.favourite.share) } : {}
+        // Every focus line may name the leading core alliances: {alliance} and {share} for
+        // the first, {second} for the runner-up, {count} for how many were played.
+        const favourite = {
+            ...(ally.top[0] ? { alliance: name(names.alliances, ally.top[0].id), share: percent.format(ally.top[0].share) } : {}),
+            ...(ally.top[1] ? { second: name(names.alliances, ally.top[1].id) } : {}),
+            count: integer.format(ally.coreCount)
+        }
         const noun = ally.qu && nationName ? t('style.quNation', { nation: nationName })
             : nationName ? t(`style.landslide.${ally.nation}`)
                 : choose(`ally.noun.${ally.focus.tier}`, 'ally.noun')
@@ -163,17 +169,24 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         highlightLines.length ? el('ul', 'highlights', ...highlightLines.map(line => el('li', '', line))) : null,
         footnote(sampleText('eval.sample'), ['how.eval.dims', 'how.eval.title', 'how.eval.hq', 'how.eval.eggs', 'how.eval.grade', 'how.eval.undecided', 'how.eval.unofficial']
             .map(key => t(key)), t))
-    const topRows = (ally.n >= 3 ? ally.top : []).map(entry => el('li', '',
+    const topRow = entry => el('li', '',
         el('strong', '', name(names.alliances, entry.id)), ' ',
-        t('ally.topRow', {
+        el('span', 'ally-top-figures', t('ally.topRow', {
             share: percent.format(entry.share),
             rate: entry.known >= 3 ? percent.format(entry.wins / entry.known) : '—',
             tier: integer.format(entry.bestTier)
         })))
+    const topColumn = (heading, entries) => el('div', 'ally-top-column',
+        el('p', 'ally-top-kind', heading),
+        entries.length ? el('ul', '', ...entries.map(topRow)) : el('p', 'ally-top-empty', t('ally.top.empty')))
+    const topLists = ally.n >= 3 && (ally.top.length || ally.topExtra.length)
+        ? el('div', 'ally-top', el('p', 'ally-top-heading', t('ally.top')),
+            el('div', 'ally-top-columns', topColumn(t('ally.top.core'), ally.top), topColumn(t('ally.top.extra'), ally.topExtra)))
+        : null
     panels.alliance = el('div', 'style-panel',
         typeName('alliance'),
         lineLists.alliance,
-        topRows.length ? el('div', 'ally-top', el('p', 'ally-top-heading', t('ally.top')), el('ul', '', ...topRows)) : null,
+        topLists,
         footnote(t('ally.sample', { n: integer.format(ally.n) }), ['how.ally.focus', 'how.ally.depth', 'how.ally.nation', 'how.ally.top']
             .map(key => t(key)), t))
     const tabSwitch = el('div', 'style-switch slider')

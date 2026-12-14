@@ -452,47 +452,66 @@ export function allianceStyle(matches, axes, { allianceKind = new Map(), charBon
     const games = rated(matches)
     const withBonds = games.filter(match => match.bonds)
     const n = withBonds.length
-    const coreOf = match => match.bonds.filter(bond => allianceKind.get(bond.id) === 1 || Object.hasOwn(NATIONS, bond.id))
-    const entries = new Map()
-    for (const match of withBonds) {
-        for (const bond of coreOf(match)) {
-            const entry = entries.get(bond.id) ?? { id: bond.id, n: 0, wins: 0, known: 0, bestTier: 0 }
-            entry.n++
-            if (match.won !== null) { entry.known++; if (match.won) entry.wins++ }
-            entry.bestTier = Math.max(entry.bestTier, allianceTier(match, bond, charBonds) ?? 1)
-            entries.set(bond.id, entry)
+    const isCore = bond => allianceKind.get(bond.id) === 1 || Object.hasOwn(NATIONS, bond.id)
+    // Additional alliances for the second list; 绝技 is left out, as nearly every match has it.
+    // Without season metadata, anything that is not a nation counts as additional.
+    const isExtra = bond => !isCore(bond) && bond.id !== 'suntShip' && (!allianceKind.size || allianceKind.get(bond.id) === 2)
+    const coreOf = match => match.bonds.filter(isCore)
+    const rank = pickBonds => {
+        const entries = new Map()
+        for (const match of withBonds) {
+            for (const bond of match.bonds.filter(pickBonds)) {
+                const entry = entries.get(bond.id) ?? { id: bond.id, n: 0, wins: 0, known: 0, bestTier: 0 }
+                entry.n++
+                if (match.won !== null) { entry.known++; if (match.won) entry.wins++ }
+                entry.bestTier = Math.max(entry.bestTier, allianceTier(match, bond, charBonds) ?? 1)
+                entries.set(bond.id, entry)
+            }
         }
+        return [...entries.values()].sort((a, b) => b.n - a.n || a.id.localeCompare(b.id))
+            .map(entry => ({ ...entry, share: shareOf(entry.n, n) }))
     }
-    const ranked = [...entries.values()].sort((a, b) => b.n - a.n || a.id.localeCompare(b.id))
-    const top = ranked.slice(0, 3).map(entry => ({ ...entry, share: shareOf(entry.n, n) }))
+    const ranked = rank(isCore)
+    const top = ranked.slice(0, 3)
     const known = games.filter(match => match.won !== null).length
     const result = {
-        n, focus: null, depth: null, leads: [], favourite: null, top,
+        n, focus: null, depth: null, leads: [], favourite: null, top, topExtra: rank(isExtra).slice(0, 3),
+        coreCount: ranked.length,
         nation: dominantNation(games),
         qu: known >= 8 && axes.win !== null && axes.win !== undefined && axes.win.score < 30
     }
     if (n < 3) return result
 
-    // Focus: how much one core alliance dominates; it names the player.
+    // Focus: how one core alliance stands out among the ten (owner, 2026-12-14). Shares
+    // here are of core-alliance appearances, so an even spread puts each near 10%; with
+    // fewer appearances than matches, matches are the base, so coreless matches still
+    // dilute. Loyal and favourite also need a lead over the runner-up (ties and small
+    // rotations stay balanced); roamer needs a near-even spread over eight or more
+    // (effective number of alliances 1 / sum(p^2) of at least 7).
     const withAny = withBonds.filter(match => coreOf(match).length).length
-    const share = top[0]?.share ?? 0
+    const total = ranked.reduce((sum, entry) => sum + entry.n, 0)
+    const [first = 0, second = 0] = ranked.map(entry => shareOf(entry.n, Math.max(total, n)))
+    const effective = total ? 1 / ranked.reduce((sum, entry) => sum + shareOf(entry.n, total) ** 2, 0) : 0
     if (shareOf(withAny, n) < 0.3) result.focus = tierOf('bare', 2)
-    else if (share >= 0.6) result.focus = tierOf('loyal', share >= 0.8 ? 3 : 2)
-    else if (share >= 0.4) result.focus = tierOf('favourite', 1)
-    else if (share <= 0.25 && ranked.length >= 6) result.focus = tierOf('roamer', 2)
+    else if (first >= 0.4 && first >= 1.2 * second) result.focus = tierOf('loyal', first >= 0.6 ? 3 : 2)
+    else if ((first >= 0.22 && first >= 1.25 * second) || (first >= 0.15 && first >= 1.4 * second)) result.focus = tierOf('favourite', 1)
+    else if (ranked.length >= 8 && effective >= 7) result.focus = tierOf('roamer', 2)
     else result.focus = tierOf('balanced', 0)
+    const share = top[0]?.share ?? 0
     if (top[0] && result.focus.tier !== 'bare') result.favourite = { id: top[0].id, share }
 
     // Depth: how often a core alliance reached tier 2 (six operators), outside 极速 (its
     // nine rounds end before squads grow) and only where the final squad shows the tier.
+    // Core alliances come into their own at six, so most players reach it: deep needs
+    // 70% and light means under 30% (owner, 2026-12-14).
     if (result.focus.tier !== 'bare') {
         const tiers = withBonds.filter(match => match.difficulty !== 'FAST')
             .map(match => coreOf(match).map(bond => allianceTier(match, bond, charBonds)))
             .filter(list => list.length && list.every(tier => tier !== null))
             .map(list => Math.max(...list))
         if (tiers.length >= 3) {
-            const second = shareOf(tiers.filter(tier => tier >= 2).length, tiers.length)
-            result.depth = second >= 0.4 ? tierOf('deep', 2) : second < 0.05 ? tierOf('light', 2) : tierOf('steady', 0)
+            const upper = shareOf(tiers.filter(tier => tier >= 2).length, tiers.length)
+            result.depth = upper >= 0.7 ? tierOf('deep', 2) : upper < 0.3 ? tierOf('light', 2) : tierOf('steady', 0)
             result.leads = ['depth']
         }
     }

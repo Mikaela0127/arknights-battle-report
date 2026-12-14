@@ -10,7 +10,12 @@
   bilingual README, rename to `arknights-report`. Server switched 2026-12-14: new
   `update.sh` in place (old kept as `update.sh.before-rename-20261214`), `.env` on the new
   image path, both services healthy.
+- Alliance tab v3 (owner, 2026-12-14), pushed: focus on shares of core appearances with
+  a lead over the runner-up, stricter roamer, depth deep >= 70% / light < 30%, core +
+  additional columns, balanced/roamer lines name alliances (`docs/alliance-style.md`).
 ## Next step
+- Watch whether real players land mostly in one focus title; thresholds are first
+  guesses (`allianceStyle()` in `src/public/report-core.js`).
 - Old GHCR package `arknights-battle-report` is unused now; delete it only if the owner asks.
 - Real-schema check: log in on `rogue-dev`, Update, compare with `docs/rogue-report.md`.
 - Text review of `src/public/rogue/rogue-strings.js`. At 7 uploads: pipe calibration.json
@@ -28,6 +33,6 @@
 - 集成戰略 runs in export/backup? Push = deploy (high-risk review).
 
 ## Last verified
-- 2026-12-14: `(cd src && npm test)` 171/171 after merging origin/main; core-only alliance tab in a
-  preview on :3002; `update.sh` `.env` parsing tested with GNU sed (debian:13-slim).
+- 2026-12-14: `(cd src && npm test)` 171/171 with v3; preview with synthetic data (favourite
+  via lead, roamer line, two columns, mobile stack, no console errors); `update.sh` `.env` parsing tested with GNU sed (debian:13-slim).
 - The `:dev` tag is shared with other sessions; build branch work under its own tag.

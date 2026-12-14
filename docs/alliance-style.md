@@ -10,6 +10,13 @@ Revised the same day (owner): the tab counts only the ten core (nation) alliance
 Additional alliances and 绝技 (`suntShip`) are side effects of the board rather than a
 choice of camp, so the core/additional mix dimension is gone.
 
+Revised again the same day (owner): ten core alliances split the matches, so a player
+who rotates many looks unfocused even when one stands out. Focus now works on shares of
+core-alliance appearances and accepts a clear lead over the runner-up; roamer needs a
+near-even spread. Depth thresholds rose, since core alliances come into their own at
+tier 2 and most players aim for it. The top list gained an additional-alliance column,
+and the balanced and roamer lines name the leading alliances.
+
 ## What moved
 - The nation title (landslide) and its line leave the overall title; the overall noun is
   always 區 or the co-op prefix plus the doctrine noun.
@@ -26,18 +33,22 @@ onboarding title. A core alliance is `bondType` 1 in the season metadata or one 
 ## Dimensions
 | Dim | Data | Tiers (first match wins) | Rank |
 |---|---|---|---|
-| Focus (noun) | share of the top core alliance among those matches; distinct core alliances | bare: a core alliance active in < 30% · loyal >= 60% · favourite >= 40% · roamer: <= 25% and >= 6 alliances · balanced | bare 2, loyal 2 (3 at >= 80%), favourite 1, roamer 2, balanced 0 |
-| Depth (modifier) | share of matches where a core alliance reached tier 2 (six operators); outside 极速, only matches whose final squad shows every core tier, at least 3; none for bare | deep >= 40% · light < 5% · steady | 2 / 2 / 0 |
+| Focus (noun) | p = each core alliance's share of core-alliance appearances (a match can have several; an even spread is about 10% each; the base is never below the match count, so coreless matches dilute); distinct core alliances; effective number 1 / sum(p^2) | bare: a core alliance active in < 30% of matches · loyal: top p >= 40% and >= 1.2x the runner-up · favourite: top p >= 22% and >= 1.25x, or >= 15% and >= 1.4x the runner-up · roamer: >= 8 alliances and effective number >= 7 · balanced | bare 2, loyal 2 (3 at >= 60%), favourite 1, roamer 2, balanced 0 |
+| Depth (modifier) | share of matches where a core alliance reached tier 2 (six operators); outside 极速, only matches whose final squad shows every core tier, at least 3; none for bare | deep >= 70% · light < 30% · steady | 2 / 2 / 0 |
 
 - Title: the depth modifier, or the noun alone when depth is not rated.
 - Nation title: the landslide replaces the noun; with 區 as well, `{nation}大區`.
-- Lines: the focus line (the landslide line when a nation leads), then depth.
+- Lines: the focus line (the landslide line when a nation leads), then depth. Every focus
+  line may name the top core alliance (`{alliance}`, `{share}` of matches), the runner-up
+  (`{second}`) and the number played (`{count}`); balanced names two, roamer the top one.
 - Wording uses the same seed and reword button as the overall tab; the button rewords both.
 
 ## Statistics
-The three core alliances active in the most matches: share of matches, win rate (from 3
-results, otherwise —) and the highest tier reached (`allianceTier`, counted as 1 when it
-cannot be determined).
+Two columns, side by side and stacked when narrow: the three core alliances and the three
+additional alliances active in the most matches (`top`, `topExtra`), each with share of
+matches, win rate (from 3 results, otherwise —) and the highest tier reached
+(`allianceTier`, counted as 1 when it cannot be determined). 绝技 stays out of the
+additional column, and so does any alliance whose kind the metadata does not give.
 
 ## Share image
 Follows the tab on screen: title, lines and the heading `ally.shareHeading`. On the
