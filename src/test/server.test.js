@@ -24,6 +24,11 @@ test('serves pages with security headers and refuses other methods', async () =>
 })
 
 test('each site serves its own files; the Stronghold site never serves the rogue folder', () => {
+    // Shared files the rogue page loads come from public/, its own files from public/rogue/.
+    for (const name of ['styles.css', 'theme.js', 'i18n.js', 'slider.js', 'layout.js', 'skland.js']) {
+        assert.match(resolvePath('/' + name, 'rogue'), new RegExp(`public/${name.replace('.', '\\.')}$`), name)
+    }
+    assert.match(resolvePath('/intro.js', 'rogue'), /public\/rogue\/intro\.js$/)
     for (const path of ['/rogue./app.js', '/rogue%20/app.js', '/rogue../index.html', '/app.js.', '/index.html%20']) {
         assert.equal(resolvePath(path), null, path)
         assert.equal(resolvePath(path, 'rogue'), null, path)

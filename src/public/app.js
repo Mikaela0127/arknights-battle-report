@@ -7,6 +7,7 @@ import { openArchive } from './archive-db.js'
 import { nameIndex } from './report-core.js'
 import { renderMatchCards, renderReport } from './report-view.js'
 import { drawShareCard } from './share-card.js'
+import { trackLayout } from './layout.js'
 import { attachSlider } from './slider.js'
 import { MAX_SEALED, createVaultApi, deriveVault, formatRecoveryCode, newRecoveryCode, readRecoveryCode, seal, unseal } from './vault.js'
 import {
@@ -1270,9 +1271,8 @@ async function openPreview(opener) {
 
 async function start() {
     $('language-pick').addEventListener('change', event => setLanguage(event.target.value))
-    // Menus open just below the header, whose height changes when it wraps or zooms.
-    new ResizeObserver(() => document.documentElement.style.setProperty('--header-h', `${document.querySelector('.top').offsetHeight}px`))
-        .observe(document.querySelector('.top'))
+    // Menus open below the header and fit the visible area (layout.js).
+    trackLayout()
     $('theme-button').addEventListener('click', toggleTheme)
     $('platform-pick').addEventListener('change', event => {
         state.platform = event.target.value
