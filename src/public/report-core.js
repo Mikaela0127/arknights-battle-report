@@ -438,6 +438,71 @@ export function playStyle(matches, axes) {
     }
 }
 
+/**
+ * The alliance side of the play style (docs/alliance-style.md): { n, focus, depth, mix as
+ * { tier, rank } or null, lead ('depth' | 'mix' | null), favourite ({ id, share } or null),
+ * nation, qu, top: up to three { id, n, share, wins, known, bestTier } }. Counts only
+ * matches with alliance data; n < 3 means too few to evaluate.
+ */
+export function allianceStyle(matches, axes, { allianceKind = new Map(), charBonds = new Map() } = {}) {
+    const games = rated(matches)
+    const withBonds = games.filter(match => match.bonds)
+    const n = withBonds.length
+    const entries = new Map()
+    for (const match of withBonds) {
+        for (const bond of match.bonds) {
+            const entry = entries.get(bond.id) ?? { id: bond.id, n: 0, wins: 0, known: 0, bestTier: 0 }
+            entry.n++
+            if (match.won !== null) { entry.known++; if (match.won) entry.wins++ }
+            entry.bestTier = Math.max(entry.bestTier, allianceTier(match, bond, charBonds) ?? 1)
+            entries.set(bond.id, entry)
+        }
+    }
+    const ranked = [...entries.values()].sort((a, b) => b.n - a.n || a.id.localeCompare(b.id))
+    const top = ranked.slice(0, 3).map(entry => ({ ...entry, share: shareOf(entry.n, n) }))
+    const known = games.filter(match => match.won !== null).length
+    const result = {
+        n, focus: null, depth: null, mix: null, lead: null, favourite: null, top,
+        nation: dominantNation(games),
+        qu: known >= 8 && axes.win !== null && axes.win !== undefined && axes.win.score < 30
+    }
+    if (n < 3) return result
+
+    // Focus: how much one alliance dominates; it names the player.
+    const withAny = withBonds.filter(match => match.bonds.length).length
+    const share = top[0]?.share ?? 0
+    if (shareOf(withAny, n) < 0.3) result.focus = tierOf('bare', 2)
+    else if (share >= 0.6) result.focus = tierOf('loyal', share >= 0.8 ? 3 : 2)
+    else if (share >= 0.4) result.focus = tierOf('favourite', 1)
+    else if (share < 0.25 && ranked.length >= 6) result.focus = tierOf('roamer', 2)
+    else result.focus = tierOf('balanced', 0)
+    if (top[0] && result.focus.tier !== 'bare') result.favourite = { id: top[0].id, share }
+
+    // Depth: the radar synergy score (tier points per match).
+    const synergy = axes.synergy?.score ?? null
+    if (synergy !== null) {
+        result.depth = synergy >= 68 ? tierOf('deep', 2) : synergy < 38 ? tierOf('light', 2) : tierOf('steady', 0)
+    }
+
+    // Mix: core against additional alliances, over activations of a known kind.
+    let core = 0
+    let additional = 0
+    for (const match of withBonds) {
+        for (const bond of match.bonds) {
+            const kind = allianceKind.get(bond.id)
+            if (kind === 1) core++
+            else if (kind === 2) additional++
+        }
+    }
+    if (core + additional >= 6) {
+        const extra = additional / (core + additional)
+        result.mix = extra >= 0.5 ? tierOf('additional', 2) : extra <= 0.15 ? tierOf('core', 1) : tierOf('mixed', 0)
+    }
+    result.lead = ['depth', 'mix'].filter(key => result[key])
+        .reduce((best, key) => (best === null || result[key].rank > result[best].rank ? key : best), null)
+    return result
+}
+
 /** 32-bit FNV-1a of a string: a stable seed for picking among synonyms. */
 export function seedOf(text) {
     let hash = 0x811c9dc5
