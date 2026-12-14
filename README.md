@@ -72,7 +72,7 @@ so anything other than localhost must be served over HTTPS.
 ## Releases and deployment
 
 Every push to `main` that changes the app (`src/`) or the release workflow runs the
-tests, publishes the image to `ghcr.io/mikaela0127/arknights-battle-report` as
+tests, publishes the image to `ghcr.io/mikaela0127/arknights-report` as
 `:build-N` (N grows with every run and re-run, and is kept as a label in the image),
 signs it with cosign (keyless, bound to this repository's release workflow, `main` and
 a push) and moves `:release` to it unless `main` has newer app changes, which their own

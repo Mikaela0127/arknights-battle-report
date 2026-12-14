@@ -56,7 +56,7 @@ Web Crypto 與剪貼簿需要安全環境，所以 localhost 以外的位址都�
 ## 發布與部署
 
 每次推送到 `main`、且改動了程式（`src/`）或發布流程時，都會先跑測試，再把映像檔發布到
-`ghcr.io/mikaela0127/arknights-battle-report`，標記為 `:build-N`（N 隨每次執行與重跑遞增，
+`ghcr.io/mikaela0127/arknights-report`，標記為 `:build-N`（N 隨每次執行與重跑遞增，
 並作為標籤寫進映像檔）。映像檔以 cosign 簽章（keyless，綁定本 repo 的發布流程、`main` 與
 push 事件），然後把 `:release` 移到這一版；如果 `main` 上已有更新的程式改動，則交給那次執行
 部署。版本標籤（`v1.2.3`）只是 git 上的標記。

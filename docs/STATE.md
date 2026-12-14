@@ -10,10 +10,9 @@
   counts only the ten core alliances (depth = tier-2 share), 绝技 counts half in synergy
   (anchors moved down 0.5), upload schema 2 (server accepts 1 and 2).
 ## Next step
-- Push (T2 review first: the server's upload check changed).
-- Repo rename (proposed `arknights-report`): needs the owner. It moves the GHCR image path
-  and the cosign identity, so `deploy/update.sh` (REPO, IDENTITY, workflow repository,
-  prune label) and the server's copy must change with it, plus links in `src/public`.
+- Repo rename to `arknights-report` (owner approved): references, `deploy/update.sh` (reads
+  an old-path `.env` once) done. Then: rename on GitHub, push, check the new GHCR package
+  is public, copy `deploy/update.sh` to the server (owner's go-ahead), watch one deploy.
 - 集成戰略: real-schema check in preview `rogue-dev` against `docs/rogue-report.md`; two-draft
   text review of `src/public/rogue/rogue-strings.js`.
 - Server: `rogue-report` service + PEER_URL in the server's compose.override.yml, a Caddy site
@@ -27,7 +26,7 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Repo rename (see Next step). Major visual changes need approval (`docs/design-system.md`).
+- Major visual changes need approval (`docs/design-system.md`).
 - 集成戰略: include runs in export/backup? keep the `/user/me` fallback? Push is a deploy:
   review it as high-risk. Owner: confirm the rogue domain (the one given resolves elsewhere).
 

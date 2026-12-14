@@ -9,9 +9,11 @@ account overview from `player/info`. Graduated from the idea incubator on 2026-1
 the origin card, research and test log are in `docs/idea/IDEA.md`. Current state and
 next step: `docs/STATE.md`.
 
-The folder was renamed from `arknights-battle-report` on 2026-12-14. The GitHub repo,
-the GHCR image and the site keep the old name until the owner decides otherwise; a
-repo or image rename would change what the server pulls.
+The folder and the GitHub repo were renamed from `arknights-battle-report` to
+`arknights-report` on 2026-12-14 (owner's decision); the GHCR image moved with it
+(`ghcr.io/mikaela0127/arknights-report`) and `deploy/update.sh` reads a `.env` that still
+names the old image once. The browser database name, the archive format and the backup
+key salt keep the old name on purpose: changing them would orphan users' data.
 
 ## Layout
 - `src/`  — main source; the files actually being changed

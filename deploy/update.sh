@@ -7,8 +7,12 @@
 # network) is picked up automatically. State: .env holds IMAGE=<the deployed digest>
 # and is written only after a healthy deploy; .failed holds a digest never to retry.
 set -eu
-REPO=ghcr.io/mikaela0127/arknights-battle-report
-IDENTITY='^https://github\.com/Mikaela0127/arknights-battle-report/\.github/workflows/release\.yml@refs/heads/main$'
+REPO=ghcr.io/mikaela0127/arknights-report
+# The repository was renamed from arknights-battle-report on 2026-12-14. A .env written
+# before that still names the old image path; it is read as the running image, and the
+# next healthy deploy rewrites it under REPO.
+LEGACY_REPO=ghcr.io/mikaela0127/arknights-battle-report
+IDENTITY='^https://github\.com/Mikaela0127/arknights-report/\.github/workflows/release\.yml@refs/heads/main$'
 ISSUER=https://token.actions.githubusercontent.com
 COSIGN_IMAGE=ghcr.io/sigstore/cosign/cosign@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 # v3.1.6
 
@@ -22,7 +26,7 @@ failed="$(read_state .failed)"
 old=""
 if present .env; then
     env_file="$(cat .env)"
-    old="$(printf '%s\n' "$env_file" | sed -n "s|^IMAGE=\($REPO@sha256:[0-9a-f]\{64\}\)$|\1|p")"
+    old="$(printf '%s\n' "$env_file" | sed -n "s#^IMAGE=\(\($REPO\|$LEGACY_REPO\)@sha256:[0-9a-f]\{64\}\)\$#\1#p")"
     if [ -z "$old" ] || [ "$env_file" != "IMAGE=$old" ]; then echo "malformed .env" >&2; exit 1; fi
 fi
 
@@ -36,7 +40,7 @@ if [ "$new" = "$failed" ]; then echo "skip $new: failed before" >&2; exit 1; fi
 
 docker run --rm --cap-drop ALL --security-opt no-new-privileges:true "$COSIGN_IMAGE" verify \
     --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" \
-    --certificate-github-workflow-repository Mikaela0127/arknights-battle-report \
+    --certificate-github-workflow-repository Mikaela0127/arknights-report \
     --certificate-github-workflow-trigger push "$new" >/dev/null
 
 # Never move backwards. The release.build label (run number * 100 + attempt) is inside
@@ -68,5 +72,7 @@ if ! IMAGE="$new" docker compose up -d --wait --wait-timeout 120; then
 fi
 printf 'IMAGE=%s\n' "$new" > .env.next && mv .env.next .env
 rm -f .failed
-docker image prune -af --filter "label=org.opencontainers.image.source=https://github.com/Mikaela0127/arknights-battle-report" >/dev/null ||
-    echo "warning: image prune failed" >&2
+for source in https://github.com/Mikaela0127/arknights-report https://github.com/Mikaela0127/arknights-battle-report; do
+    docker image prune -af --filter "label=org.opencontainers.image.source=$source" >/dev/null ||
+        echo "warning: image prune failed" >&2
+done
