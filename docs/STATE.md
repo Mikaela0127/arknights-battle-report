@@ -13,7 +13,7 @@
   theme banner, averages strip, clear-rate bars, operator wall, relic icon row.
 
 ## Next step
-- Unpushed: menu fix 1333242, CDN art d1895f4, redesign 69586f6. Needs the owner's go, a T2 pre-push
+- Unpushed: menu fix 1333242, CDN art d1895f4, redesign 69586f6 + 934bdb3. Needs the owner's go, a T2 pre-push
   review, then `git push origin HEAD:main` (deploys both sites).
 - Real-schema check: log in on `rogue-dev`, Update, compare with `docs/rogue-report.md`.
 - Text review of `src/public/rogue/rogue-strings.js`. At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
@@ -31,5 +31,6 @@
 ## Last verified
 - 2026-12-14: `(cd src && npm test)` 170/170; redesign viewed in preview `rogue-dev` with
   synthetic runs (real char/relic ids, since cleared), light, dark, 375 and 1180 px.
+  The `:dev` tag is shared with other sessions; build branch work under its own tag.
 - Earlier: `docker build -t arknights-battle-report:dev src`, previews `battle-report-dev`
   and `rogue-dev` with stubbed Skland: bind, update, unbind mid-task, QR, languages, dark.
