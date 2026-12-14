@@ -106,7 +106,7 @@ Allowed and drawn only from theme tokens:
   off.
   The Integrated Strategies site plays its own variant with the same overlay, HUD, timing
   and rules: a run map whose route lights up to the boss in place of the 8×8 board
-  (built at the owner's request, 2026-12-14; awaiting the owner's approval of the look).
+  (owner's request and approval, 2026-12-14).
 
 Trim decorates surfaces; it never changes their shape or translucency.
 

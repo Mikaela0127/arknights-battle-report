@@ -9,7 +9,7 @@
   image with `SITE=rogue` (`src/public/rogue/`), linked both ways via `PEER_URL`. Owner
   ran it once on a live account. Login lock fixes on both pages. Main merged in.
   Art pass done to `docs/design-system.md`: images (theme art, portraits, icons) and its
-  own entry animation (a run map). Not merged.
+  own entry animation (a run map), owner-approved 2026-12-14. Not merged.
 
 ## Next step
 - Owner reviews the branch: `git diff main...HEAD` (code in `src/public/rogue/`).
@@ -27,8 +27,7 @@
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
 - Whether to rename the GitHub repo, image and site title (server pulls by image name).
-- Major visual changes need the owner's approval (`docs/design-system.md`); pending: the
-  集成戰略 run-map entry animation and image layout (screenshots sent).
+- Major visual changes need the owner's approval (`docs/design-system.md`).
 - 集成戰略: include runs in export/backup? keep the `/user/me` fallback? Push is a deploy:
   review it as high-risk (new Cred-signed requests, server routing).
 
