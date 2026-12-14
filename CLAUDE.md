@@ -1,11 +1,17 @@
-# arknights-battle-report
+# arknights-report
 
 ## What this is
-A private tool that reads the user's own Arknights 衛戍協議 (卫戍协议, Stronghold
-Protocol mode) match history from 森空島 (Skland) and turns it into fuller battle
-reports, per match and per season. Graduated from the idea incubator on 2026-12-12;
+A private tool that reads the user's own Arknights records from 森空島 (Skland) and
+turns them into fuller reports. It started with 衛戍協議 (卫戍协议, Stronghold Protocol
+mode) match history, per match and per season, and since 2026-12-14 is widening into a
+comprehensive Arknights report: 集成戰略 (Integrated Strategies) runs next, then an
+account overview from `player/info`. Graduated from the idea incubator on 2026-12-12;
 the origin card, research and test log are in `docs/idea/IDEA.md`. Current state and
 next step: `docs/STATE.md`.
+
+The folder was renamed from `arknights-battle-report` on 2026-12-14. The GitHub repo,
+the GHCR image and the site keep the old name until the owner decides otherwise; a
+repo or image rename would change what the server pulls.
 
 ## Layout
 - `src/`  — main source; the files actually being changed

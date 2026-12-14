@@ -1,4 +1,4 @@
-# State: arknights-battle-report
+# State: arknights-report
 
 ## Working on / how far
 - Increments 1–3 done: binding, IndexedDB archive, JSON export/import, four languages,
@@ -16,10 +16,13 @@
   `index.html`; dark scene, blueprint palette in light) and a tactical art pass in `styles.css`.
 - Live since 2026-12-14 (run 49194965662): play style v2 (`docs/play-style-v2.md`):
   `playStyle()` in `report-core.js`, reword button, stamps on the card and share image, `style.*` copy.
+- 2026-12-14: widening to a comprehensive Arknights report (folder renamed from
+  `arknights-battle-report`). 集成戰略 report v1 in progress on its own worktree branch
+  (`rogue-report`); not merged.
 
 ## Next step
-- Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8):
-  read the calibration file, recompute anchors every 3 players until 30.
+- 集成戰略 v1: finish on its branch (`docs/rogue-report.md` there), then owner review and merge.
+- Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8).
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; recheck when more data exists.
@@ -28,10 +31,9 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
+- Whether to rename the GitHub repo, image and site title (server pulls by image name).
 
 ## Last verified
-- 2026-12-14: `(cd src && npm test)` 121/121; run 49186989108 passed; live `intro.js` is the
-  latest build; preview: intro in both themes, tap skips, page unlocks after the exit fade.
 - 2026-12-14: `(cd src && npm test)` 127/127; run 49194965662 passed; live `report-core.js`
   has `playStyle`; preview: title, reword, stamps, share image, en/ja copy. 區, nation titles
   and three stamps checked by unit tests only.
