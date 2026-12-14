@@ -76,8 +76,8 @@ docker stop battle-report-dev
 
 ## Watch out for
 - **Visual design is locked**: `docs/design-system.md` fixes the shape scale,
-  translucency, controls and game trim (shape and translucency follow the owner's site,
-  mikaela79.com). Any major visual change needs the owner's explicit approval, with a
+  translucency, controls and game trim (shape and translucency follow the owner's
+  personal site). Any major visual change needs the owner's explicit approval, with a
   before/after screenshot, before it is built. Never restyle "in passing" inside
   another task.
 - **Skland Cred**: the user's own credential. Never ask for it, read it, log it, write

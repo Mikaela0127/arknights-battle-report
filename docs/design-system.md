@@ -10,8 +10,8 @@ move.
 
 ## Origin
 
-Shape, translucency, the control shadow and the focus ring follow the owner's own site,
-mikaela79.com (`Mikaela0127.github.io`, `src/styles/global.css`).
+Shape, translucency, the control shadow and the focus ring follow the owner's personal
+site (its `src/styles/global.css`).
 
 - Its controls:
   - a 14px track, padding 4px, with an 11px sliding selection;

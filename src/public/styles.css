@@ -70,7 +70,7 @@
 }
 
 * { box-sizing: border-box; }
-/* Shape scale, taken from the owner's site (mikaela79.com: control track 14px, its
+/* Shape scale, taken from the owner's personal site (control track 14px, its
    selection 11px). The full rules are in docs/design-system.md; changing them needs the
    owner's approval. */
 :root {
