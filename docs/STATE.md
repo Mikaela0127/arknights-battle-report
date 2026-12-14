@@ -25,7 +25,7 @@
 - At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
 
 ## Known broken / left alone
-- Anchors: early blend from 4 uploads (k = 10); Activity anchors still from one player.
+- Anchors: 4-upload blend pushed (run 49300107498, live unchecked); Activity still one player.
 - Images unseen with real metadata (hosts: bbs/web.hycdn.cn); ja alliance terms unverified.
 - No grid month labels; B服 untested; `grid.*` strings await text review; backup blobs unpadded.
 
