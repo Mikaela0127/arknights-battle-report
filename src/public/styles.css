@@ -220,6 +220,15 @@ footer { max-width: 1040px; margin: 0 auto 32px; padding: 0 16px; color: var(--m
 .report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .report-head h2 { margin: 0; }
 .range-switch { display: flex; flex-wrap: wrap; }
+/* Play style: overall and alliance tabs, the same segmented control as the range. */
+.eval-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.eval-head h3 { margin: 0; }
+.style-switch { display: flex; }
+.style-switch button { padding: 3px 12px; font-size: 0.85rem; }
+.ally-top { margin: 10px 0 4px; }
+.ally-top-heading { margin: 0 0 4px; font-size: 0.85rem; color: var(--muted); }
+.ally-top ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
+.ally-top li { font-size: 0.9rem; }
 .range-switch button { padding: 5px 12px; }
 .report-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 760px) { .report-top { grid-template-columns: minmax(0, 1fr); } }

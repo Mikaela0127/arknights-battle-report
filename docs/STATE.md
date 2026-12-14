@@ -11,6 +11,8 @@
 - Operator and relic art now from the game CDN by asset id (d1895f4; Skland sends none).
 - Rogue report redesign committed (69586f6, owner-approved without banner portraits):
   theme banner, averages strip, clear-rate bars, operator wall, relic icon row.
+- Play style split into 總評 / 盟約 tabs (`docs/alliance-style.md`), pushed 2026-12-14;
+  the alliance tab's thresholds are first guesses.
 
 ## Next step
 - Unpushed: menu fix 1333242, CDN art d1895f4, redesign 69586f6 + 934bdb3. Needs the owner's go, a T2 pre-push
