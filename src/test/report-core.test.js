@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
     dayGrid, grade, highlights, longestStreak, mostUsed, nameIndex, radar, readMatch, scale,
-    selectRange, shade, summary, traits, weekDays
+    selectRange, shade, summary, playStyle, pick, seedOf, stamps, dominantNation, weekDays
 } from '../public/report-core.js'
 
 const HOUR = 3_600_000
@@ -68,18 +68,81 @@ test('tutorial matches do not count for radar or traits', () => {
     assert.equal(radar(matches, selectRange(matches, 'all', NOW)).sample, 0)
 })
 
-test('traits pick letters and X where undecided', () => {
-    const solo = Array.from({ length: 12 }, (_, i) => make(i))
-    assert.deepEqual(traits(solo, radar(solo, selectRange(solo, 'all', NOW)).axes), ['S', 'B', 'F', 'X', 'X'])
+const styleOf = matches => playStyle(matches, radar(matches, selectRange(matches, 'all', NOW)).axes)
+
+test('play style tiers each dimension and leaves undecided ones null', () => {
+    const solo = Array.from({ length: 12 }, (_, i) => make(i)) // 絕境, one strategy, all cleared
+    const style = styleOf(solo)
+    assert.equal(style.n, 12)
+    assert.deepEqual(style.dims.challenge, { tier: 'peril', rank: 1 })
+    assert.deepEqual(style.dims.tenacity, { tier: 'finisher', rank: 2 })
+    assert.deepEqual(style.dims.strategy, { tier: 'devoted', rank: 3 })
+    assert.equal(style.coop, 'solo')
+    assert.equal(style.doctrine, 'improviser') // synergy only, below 60
+    assert.equal(style.lead, 'strategy')
+    assert.equal(style.qu, false)
+
     const mixed = [
-        ...Array.from({ length: 6 }, (_, i) => make(i, { modeType: 'MULTI', modeDifficulty: 'NORMAL', bandId: `band_${i}` })),
+        ...Array.from({ length: 6 }, (_, i) => make(i, { modeType: 'MULTI', modeDifficulty: 'FUNNY', bandId: `band_${i}` })),
         ...Array.from({ length: 4 }, (_, i) => make(10 + i, { completeState: 0, passRound: 2, bandId: `band_x${i}` }))
     ]
-    const letters = traits(mixed, radar(mixed, selectRange(mixed, 'all', NOW)).axes)
-    assert.equal(letters[0], 'T')
-    assert.equal(letters[1], 'D')
-    assert.equal(letters[2], 'V')
-    assert.equal(letters[3], 'Q') // interrupted at round 2 of a typical 12
+    const other = styleOf(mixed)
+    assert.equal(other.coop, 'dual')
+    assert.equal(other.dims.challenge.tier, 'cozy')
+    assert.equal(other.dims.tenacity.tier, 'reroller') // 4 of 10 interrupted, all at round 2 of 12
+    assert.equal(other.dims.strategy.tier, 'sampler')
+    assert.equal(other.lead, 'challenge') // rank ties go to the first in LEAD_ORDER
+
+    const fast = Array.from({ length: 3 }, (_, i) => make(i, { modeDifficulty: 'FAST' }))
+    assert.equal(styleOf(fast).dims.challenge, null)
+    assert.equal(styleOf(fast).dims.tempo.tier, 'blitz')
+    assert.equal(styleOf(fast).dims.tenacity, null) // fewer than 5 results
+})
+
+test('tenacity needs three interruptions and a cleared run to compare with', () => {
+    const lost = Array.from({ length: 6 }, (_, i) => make(i, { completeState: 0, passRound: 3 }))
+    assert.equal(styleOf(lost).dims.tenacity, null)
+    const held = [...lost.map((match, i) => (i < 3 ? { ...match, rounds: 10 } : match)).slice(0, 3), ...Array.from({ length: 5 }, (_, i) => make(10 + i))]
+    assert.equal(styleOf(held).dims.tenacity.tier, 'bitter')
+})
+
+test('區 needs 8 results and a win score under 30', () => {
+    const lost = Array.from({ length: 8 }, (_, i) => make(i, { completeState: 0, passRound: 3 }))
+    assert.equal(styleOf(lost).qu, true)
+    assert.equal(styleOf(lost.slice(0, 7)).qu, false)
+    assert.equal(styleOf([...lost, make(20), make(21), make(22)]).qu, false) // (3 + 2.5) / 16 = 34
+})
+
+test('a nation leads when far ahead of every other alliance', () => {
+    const bonds = ids => ({ bondInfo: ids.map(bondId => ({ bondId, activate: 1, layer: 3 })) })
+    const games = [
+        ...Array.from({ length: 5 }, (_, i) => make(i, bonds(['siracusaShip', 'preciShip']))),
+        make(5, bonds(['yanShip'])), make(6, bonds(['iberiaShip']))
+    ]
+    assert.equal(dominantNation(games), 'siracusa')
+    assert.equal(dominantNation(games.slice(0, 5)), null) // fewer than 6 with alliances
+    const close = [...games, ...Array.from({ length: 3 }, (_, i) => make(10 + i, bonds(['yanShip'])))]
+    assert.equal(dominantNation(close), null) // 5 vs 4
+})
+
+test('stamps follow a fixed order and stop at two', () => {
+    const hidden = { acBossInfo: [{ isKilled: 1, isHidden: 1 }] }
+    const night = i => make(i, { ...hidden, gameEndTs: Math.floor(new Date(2026, 11, 1 + i, 3, 30).getTime() / 1000), gameStartTs: Math.floor(new Date(2026, 11, 1 + i, 3, 0).getTime() / 1000) })
+    const games = Array.from({ length: 6 }, (_, i) => night(i))
+    assert.deepEqual(stamps(games).map(([key]) => key), ['devotee', 'hunter'])
+    const varied = games.map((match, i) => ({ ...match, strategy: `band_${i}` }))
+    assert.deepEqual(stamps(varied).map(([key]) => key), ['hunter', 'night'])
+    const chained = Array.from({ length: 6 }, (_, i) => ({ ...make(0), id: `c${i}`, strategy: `band_${i}`, start: NOW + i * 30 * 60_000, end: NOW + (i * 30 + 25) * 60_000 }))
+    assert.deepEqual(stamps(chained).map(([key]) => key), ['marathon'])
+})
+
+test('pick is stable for a seed and steps with the offset', () => {
+    const variants = ['a', 'b', 'c']
+    assert.equal(pick(variants, 7, 'mod'), pick(variants, 7, 'mod'))
+    const first = variants.indexOf(pick(variants, 7, 'mod'))
+    assert.equal(pick(variants, 7, 'mod', 1), variants[(first + 1) % 3])
+    assert.equal(seedOf(''), 0x811c9dc5)
+    assert.equal(pick([], 1, 'x'), '')
 })
 
 test('summary, streak and most used', () => {
@@ -141,16 +204,6 @@ test('tempo needs 5 timed matches, activity ignores days before the first stored
     const withoutFirst = radar(daily, month).axes.activity.score
     const withFirst = radar(daily, { ...month, firstStored: daily.at(-1).end }).axes.activity.score
     assert.ok(withFirst > withoutFirst)
-})
-
-test('undecided reasons: few interruptions vs no cleared run', async () => {
-    const { hqReason } = await import('../public/report-core.js')
-    const lost = Array.from({ length: 4 }, (_, i) => make(i, { completeState: 0, passRound: 3 }))
-    assert.equal(hqReason(lost), 'noClear')
-    assert.equal(hqReason(lost.slice(0, 2)), 'few')
-    assert.equal(hqReason([...lost, make(9)]), null)
-    const rapid = Array.from({ length: 3 }, (_, i) => make(i, { modeDifficulty: 'FAST' }))
-    assert.equal(traits(rapid, radar(rapid, selectRange(rapid, 'all', NOW)).axes)[1], 'X')
 })
 
 test('calibration holds only aggregates, no ids or times', async () => {

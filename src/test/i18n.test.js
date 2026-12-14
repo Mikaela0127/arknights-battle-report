@@ -35,6 +35,12 @@ test('all four languages have the same keys and placeholders', () => {
     }
 })
 
+test('English never repeats the Chinese text of a key', () => {
+    const han = /[一-鿿]/
+    const copied = Object.keys(STRINGS.en).filter(key => han.test(STRINGS['zh-Hant'][key]) && STRINGS.en[key] === STRINGS['zh-Hant'][key])
+    assert.deepEqual(copied, [])
+})
+
 test('translate fills placeholders and falls back', () => {
     assert.equal(translate('en', 'archive.count', { n: 3 }), '3 matches stored in this browser.')
     assert.equal(translate('en', 'no.such.key'), 'no.such.key')

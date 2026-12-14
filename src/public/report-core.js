@@ -250,53 +250,205 @@ export function grade(axes) {
 }
 
 // ---------- evaluation ----------
+// Play style v2 (docs/play-style-v2.md): six tiered dimensions, a title from the most
+// extreme one, and overrides for a very low win score (區) and one dominant nation.
 
-/** Five letters; 'X' where the range cannot decide. */
-export function traits(matches, axes) {
-    const games = rated(matches)
-    const solo = games.filter(match => match.mode === 'SINGLE').length
-    const team = games.filter(match => match.mode === 'MULTI').length
-    const graded = games.filter(match => DIFFICULTY_INDEX[match.difficulty] !== undefined)
-    const bold = graded.filter(match => DIFFICULTY_INDEX[match.difficulty] >= 3).length
-    const strategies = new Map()
-    for (const match of games) if (match.strategy) strategies.set(match.strategy, (strategies.get(match.strategy) ?? 0) + 1)
-    const withStrategy = [...strategies.values()].reduce((sum, n) => sum + n, 0)
-    const top = [...strategies.values()].reduce((max, n) => Math.max(max, n), 0)
+/** Core nation alliances that can name a player; the value is the string suffix. */
+export const NATIONS = {
+    yanShip: 'yan', sargonShip: 'sargon', victoriaShip: 'victoria', kjeragShip: 'kjerag', egirShip: 'aegir',
+    siracusaShip: 'siracusa', kazimierzShip: 'kazimierz', ursusShip: 'ursus', iberiaShip: 'iberia', lethaniaShip: 'leithanien'
+}
+/** Dimensions that can supply the title's modifier, in tie-break order. */
+export const LEAD_ORDER = ['challenge', 'tenacity', 'strategy', 'tempo']
+const MINUTE = 60_000
 
-    // 死守 / 果断: an interruption within the first third of a typical cleared run of the
-    // same difficulty (falling back to all difficulties, then to all matches).
-    // Without a cleared run in range there is no baseline, so the trait stays undecided.
+const tierOf = (tier, rank) => ({ tier, rank })
+const shareOf = (part, whole) => (whole ? part / whole : 0)
+
+/** Typical cleared rounds by difficulty, falling back to all cleared runs. */
+function typicalRounds(games) {
     const roundsOf = list => list.filter(match => match.rounds > 0).map(match => match.rounds)
     const cleared = games.filter(match => match.won)
-    const clearedAll = median(roundsOf(cleared))
+    const all = median(roundsOf(cleared))
     const byDifficulty = new Map()
     for (const difficulty of new Set(cleared.map(match => match.difficulty))) {
         byDifficulty.set(difficulty, median(roundsOf(cleared.filter(match => match.difficulty === difficulty))))
     }
-    const typical = difficulty => byDifficulty.get(difficulty) ?? clearedAll
-    const interrupted = games.filter(match => match.won === false && match.rounds !== null)
-    let hq = 'X'
-    if (interrupted.length >= 3 && clearedAll) {
-        const early = interrupted.filter(match => match.rounds <= typical(match.difficulty) / 3).length
-        hq = early / interrupted.length >= 0.5 ? 'Q' : 'H'
-    }
-    const synergy = axes.synergy?.score
-    const build = axes.build?.score
-    return [
-        solo + team === 0 ? 'X' : solo >= team ? 'S' : 'T',
-        graded.length === 0 ? 'X' : bold / graded.length >= 0.5 ? 'B' : 'D',
-        withStrategy === 0 ? 'X' : top / withStrategy >= 0.4 ? 'F' : 'V',
-        hq,
-        synergy === undefined || build === undefined || synergy === null || build === null ? 'X' : synergy >= build ? 'A' : 'R'
-    ]
+    return all ? difficulty => byDifficulty.get(difficulty) ?? all : null
 }
 
-/** Why 死守 / 果断 is undecided: 'few' interrupted matches, or 'noClear' (no cleared run to compare with). */
-export function hqReason(matches) {
+// 標準 FUNNY, 險境 NORMAL, 絕境 HARD, 終極 ABYSS; 極速 FAST is left to tempo.
+function challengeTier(games) {
+    const graded = games.filter(match => ['FUNNY', 'NORMAL', 'HARD', 'ABYSS'].includes(match.difficulty))
+    if (graded.length < 3) return null
+    const share = difficulty => shareOf(graded.filter(match => match.difficulty === difficulty).length, graded.length)
+    if (share('ABYSS') >= 0.55) return tierOf('abyss', share('ABYSS') >= 0.8 ? 3 : 2)
+    if (share('HARD') + share('ABYSS') >= 0.55) return tierOf('peril', 1)
+    if (share('FUNNY') >= 0.5) return tierOf('cozy', share('FUNNY') >= 0.8 ? 3 : 2)
+    return tierOf('standard', 0)
+}
+
+// Skland records only cleared or interrupted, so an interrupted run may be a loss or a
+// quit. One that ended in the first third of a typical cleared run counts as a reset.
+function tenacityTier(games) {
+    const known = games.filter(match => match.won !== null)
+    if (known.length < 5) return null
+    const interrupted = known.filter(match => !match.won && match.rounds !== null)
+    const rate = interrupted.length / known.length
+    if (rate < 0.15) return tierOf('finisher', 2)
+    const typical = typicalRounds(games)
+    if (interrupted.length < 3 || !typical) return null
+    const early = shareOf(interrupted.filter(match => match.rounds <= typical(match.difficulty) / 3).length, interrupted.length)
+    if (rate >= 0.25 && early >= 0.65) return tierOf('reroller', 2)
+    if (early < 0.35) return tierOf('bitter', 1)
+    return tierOf('pragmatic', 0)
+}
+
+function tempoTier(games, axes) {
+    const fast = shareOf(games.filter(match => match.difficulty === 'FAST').length, games.length)
+    const score = axes.tempo?.score ?? null
+    if (fast >= 0.45 || (score !== null && score >= 70)) return tierOf('blitz', 2)
+    if (score === null) return null
+    return score < 38 ? tierOf('deliberate', 2) : tierOf('measured', 0)
+}
+
+function strategyCounts(games) {
+    const counts = new Map()
+    for (const match of games) if (match.strategy) counts.set(match.strategy, (counts.get(match.strategy) ?? 0) + 1)
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+}
+
+function strategyTier(games) {
+    const counts = strategyCounts(games)
+    const total = counts.reduce((sum, [, n]) => sum + n, 0)
+    if (total < 4) return null
+    const s1 = counts[0][1] / total
+    const s2 = (counts[0][1] + (counts[1]?.[1] ?? 0)) / total
+    if (s1 >= 0.6) return tierOf('devoted', s1 >= 0.75 ? 3 : 2)
+    if (s1 >= 0.4 || (s1 >= 0.35 && s2 >= 0.75)) return tierOf('signature', 1)
+    if (s1 < 0.25 && counts.length >= 5) return tierOf('sampler', 2)
+    return tierOf('flex', 0)
+}
+
+function coopTier(games) {
+    const solo = games.filter(match => match.mode === 'SINGLE').length
+    const team = games.filter(match => match.mode === 'MULTI').length
+    if (!solo && !team) return null
+    const share = solo / (solo + team)
+    return share >= 0.75 ? 'solo' : share <= 0.25 ? 'team' : 'dual'
+}
+
+// Without enough saved squads for a build score, synergy alone decides.
+function doctrineTier(axes) {
+    const synergy = axes.synergy?.score ?? null
+    const build = axes.build?.score ?? null
+    if (synergy === null) return null
+    if (build === null) return synergy >= 60 ? 'weaver' : 'improviser'
+    if (synergy >= 68 && build >= 68 && Math.abs(synergy - build) < 15) return 'architect'
+    if (synergy - build >= 12) return 'weaver'
+    if (build - synergy >= 12) return 'forger'
+    return 'improviser'
+}
+
+/** The core nation alliance active in far more matches than any other, or null. */
+export function dominantNation(games) {
+    const withBonds = games.filter(match => match.bonds)
+    if (withBonds.length < 6) return null
+    const counts = new Map()
+    for (const match of withBonds) {
+        for (const nation of new Set(match.bonds.map(bond => NATIONS[bond.id]).filter(Boolean))) {
+            counts.set(nation, (counts.get(nation) ?? 0) + 1)
+        }
+    }
+    const [first, second = [null, 0]] = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    if (!first) return null
+    const [top, runnerUp] = [first[1] / withBonds.length, second[1] / withBonds.length]
+    return top >= 0.45 && first[1] >= 1.8 * second[1] && top - runnerUp >= 0.2 ? first[0] : null
+}
+
+/** Longest run of matches each starting within 12 minutes of the previous end: [count, ms]. */
+function longestSession(games) {
+    const timed = games.filter(match => match.start !== null && match.end !== null).sort((a, b) => a.start - b.start)
+    let best = [0, 0]
+    let first = null
+    let count = 0
+    let lastEnd = null
+    for (const match of timed) {
+        if (lastEnd === null || match.start - lastEnd > 12 * MINUTE) {
+            first = match.start
+            count = 0
+        }
+        count++
+        lastEnd = Math.max(lastEnd ?? 0, match.end)
+        best = [Math.max(best[0], count), Math.max(best[1], lastEnd - first)]
+    }
+    return best
+}
+
+/** Up to two stamps, in a fixed order: [key, params]. */
+export function stamps(games) {
+    const found = []
+    const counts = strategyCounts(games)
+    const total = counts.reduce((sum, [, n]) => sum + n, 0)
+    if (total >= 5 && counts[0][1] / total >= 0.8) found.push(['devotee', { strategy: counts[0][0] }])
+    const hidden = games.reduce((sum, match) => sum + (match.bosses?.hidden ?? 0), 0)
+    const cleared = games.filter(match => match.won)
+    if (hidden >= 5 && cleared.length && shareOf(cleared.filter(match => match.bosses?.hidden > 0).length, cleared.length) >= 0.35) {
+        found.push(['hunter', { n: hidden }])
+    }
+    const [chain, span] = longestSession(games)
+    if (chain >= 6 || span >= 3.5 * 60 * MINUTE) found.push(['marathon', { n: chain }])
+    const night = games.filter(match => {
+        const at = new Date(match.start ?? match.end)
+        const minutes = at.getHours() * 60 + at.getMinutes()
+        return minutes >= 60 && minutes < 330
+    }).length
+    if (games.length >= 4 && night / games.length >= 0.35) found.push(['night', { n: night }])
+    return found.slice(0, 2)
+}
+
+/**
+ * The play style of a range: { n, dims: { challenge, tenacity, tempo, strategy } as
+ * { tier, rank } or null, coop, doctrine (tier names or null), lead (the dimension that
+ * names the player, or null), qu, nation, stamps }. n < 3 means too few to evaluate.
+ */
+export function playStyle(matches, axes) {
     const games = rated(matches)
-    const interrupted = games.filter(match => match.won === false && match.rounds !== null).length
-    if (interrupted < 3) return 'few'
-    return games.some(match => match.won && match.rounds > 0) ? null : 'noClear'
+    const dims = {
+        challenge: challengeTier(games),
+        tenacity: tenacityTier(games),
+        tempo: tempoTier(games, axes),
+        strategy: strategyTier(games)
+    }
+    const lead = LEAD_ORDER.filter(key => dims[key])
+        .reduce((best, key) => (best === null || dims[key].rank > dims[best].rank ? key : best), null)
+    const known = games.filter(match => match.won !== null).length
+    return {
+        n: games.length,
+        dims,
+        coop: coopTier(games),
+        doctrine: doctrineTier(axes),
+        lead,
+        qu: known >= 8 && axes.win !== null && axes.win !== undefined && axes.win.score < 30,
+        nation: dominantNation(games),
+        stamps: stamps(games)
+    }
+}
+
+/** 32-bit FNV-1a of a string: a stable seed for picking among synonyms. */
+export function seedOf(text) {
+    let hash = 0x811c9dc5
+    for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i)
+        hash = Math.imul(hash, 0x01000193) >>> 0
+    }
+    return hash
+}
+
+/** One of `variants`, the same for the same seed and slot; `offset` steps through them. */
+export function pick(variants, seed, slot, offset = 0) {
+    if (!variants.length) return ''
+    return variants[(seedOf(`${seed}:${slot}`) + offset) % variants.length]
 }
 
 /** Up to three rule-based highlights, as [key, params] for translation. */

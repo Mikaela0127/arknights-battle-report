@@ -1,7 +1,9 @@
-# Play-style evaluation v2 (proposal, awaiting the owner's decision)
+# Play-style evaluation v2
 
-Two independent drafts, merged, then a synthesis review. Nothing here is built yet.
-Open decisions are in the last section; the appendix holds the candidate copy.
+Two independent drafts, merged, then a synthesis review. Built on 2026-12-14
+(`playStyle()` in `src/public/report-core.js`). The owner's decisions are under
+"Decisions"; the appendix holds the candidate copy, and the shipped copy is the
+`style.*` keys in `src/public/strings.js`.
 
 ## What changes
 - The five-letter code (SBFHX) disappears from the card and the share image.
@@ -22,10 +24,10 @@ first third of the typical cleared run of that difficulty; the rest are conteste
 ## Dimensions
 | Dim | Data | Tiers (first match wins) |
 |---|---|---|
-| D1 Challenge | difficulty shares, FAST excluded | T1 ABYSS >= 55% · T2 HARD+ABYSS >= 55% · T4 FUNNY >= 50% · T3 otherwise |
-| D2 Tenacity | p_int = interrupted / N, p_open = opener resets / interrupted (needs >= 3 interrupted) | T1 p_int < 15% · T4 p_int >= 25% and p_open >= 65% · T2 p_open < 35% · T3 otherwise |
-| D3 Tempo | FAST share, radar tempo | T1 FAST >= 45% or tempo >= 70 · T3 tempo < 38 · T2 otherwise |
-| D4 Strategy | s1 = top strategy share, s2 = top two, U = distinct | T1 s1 >= 60% · T2 s1 >= 40%, or s1 >= 35% and s2 >= 75% · T4 s1 < 25% and U >= 5 · T3 otherwise |
+| D1 Challenge | difficulty shares, FAST excluded; needs 3 graded matches | T1 ABYSS >= 55% · T2 HARD+ABYSS >= 55% · T4 FUNNY >= 50% · T3 otherwise |
+| D2 Tenacity | p_int = interrupted / results, p_open = opener resets / interrupted; needs 5 results, and T2-T4 also 3 interrupted runs and a cleared run | T1 p_int < 15% · T4 p_int >= 25% and p_open >= 65% · T2 p_open < 35% · T3 otherwise |
+| D3 Tempo | FAST share, radar tempo; undecided without either | T1 FAST >= 45% or tempo >= 70 · T3 tempo < 38 · T2 otherwise |
+| D4 Strategy | s1 = top strategy share, s2 = top two, U = distinct; needs 4 matches with a strategy | T1 s1 >= 60% · T2 s1 >= 40%, or s1 >= 35% and s2 >= 75% · T4 s1 < 25% and U >= 5 · T3 otherwise |
 | D5 Co-op | solo share | T1 >= 75% · T3 <= 25% · T2 otherwise |
 | D6 Doctrine | radar synergy and build | T1 both >= 68 and gap < 15 · T2 synergy - build >= 12 · T3 build - synergy >= 12 · T4 otherwise; with < 3 saved squads: T2 if synergy >= 60, else T4 |
 
@@ -45,16 +47,14 @@ match or a different range may reword it. The share image uses the same pick.
 Order: 區 and landslide together, then 區, then landslide, then the standard noun.
 
 **區**
-- N_eff = wins + losses + contested collapses + 0.25 x opener resets.
-- win_eff = wins / N_eff.
-- Fires at N >= 8 and N_eff >= 6, when win_eff < 20% (< 15% if ABYSS >= 70% of matches), or
-  with no win in N >= 8.
-- Also requires radar win < 35, so the title never contradicts the radar.
+- Fires with 8 or more results (cleared or interrupted) when the radar win score
+  (wins + 2.5) / (results + 5) is under 30 (owner's decision).
+- The line shows the plain win rate, which is always below the score here.
 - One tier only. Both together: `{modifier}的{nation}大區`, where 炎 becomes 炎國.
 
 **Alliance landslide**
-- Counts only the 10 core nation alliances, and only when the alliance reached tier 1 or more
-  in that match.
+- Counts only the 10 core nation alliances activated in a match (an activated core
+  alliance is always tier 1 or more).
 - Fires with >= 6 matches with alliance data, the top alliance active in >= 45% of them,
   >= 1.8x the runner-up's count, and >= 20 percentage points ahead.
 
@@ -68,16 +68,17 @@ Left for later: 終點線漏怪王 (final-wave losses), 黃金追夢賭徒 (max 
 and landslide titles for non-core alliances.
 
 ## Grade
-Keep S/A/B/C on the card. Compute it from the five gameplay axes, leaving out activity, so a
-short range or a casual week does not pull it down.
+S/A/B/C stays on the card, unchanged (see Decisions).
 
-## Open decisions for the owner
-1. Wording: a stable seed only (the second draft), or a stable seed plus a small "換個說法"
-   button that cycles the synonyms, which the share image follows (the first draft).
-2. 區: always on, or with a one-tap "standard title" switch for screenshots.
-3. 區 harshness: win_eff < 20% (15% when mostly ABYSS), or another line.
-4. Grade: drop activity from the average (recommended), or leave it unchanged.
-5. Alliance nouns: three per nation in A3. Lore marked (?) is uncertain.
+## Decisions (owner, 2026-12-14)
+1. Wording: a stable seed plus a "換個說法" button that cycles the synonyms; the share
+   image follows the wording on screen.
+2. 區 is always on; there is no switch back to a standard title.
+3. 區 fires when the radar win score is under 30 (with 8 or more results). This replaces
+   the effective-attempt rule above.
+4. The grade stays as it was: the mean of every available radar axis, activity included.
+5. One landslide noun per nation: 炎國天師, 薩爾貢王酋, 維多利亞騎士, 謝拉格守山人,
+   阿戈爾深海獵人, 敘拉古狼主, 卡西米爾騎士, 烏薩斯近衛軍, 伊比利亞審判官, 萊塔尼亞術師.
 
 ## Appendix: candidate copy
 The final copy pass happens at implementation. Trait lines for zh-Hans, en and ja are still

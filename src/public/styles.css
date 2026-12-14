@@ -207,12 +207,17 @@ footer { max-width: 1040px; margin: 0 auto 32px; padding: 0 16px; color: var(--m
 .report-block { border: 1px solid var(--line); border-radius: var(--radius-l); padding: 14px 16px; background: var(--raised); }
 .report-block h3 { margin: 0 0 8px; font-size: 1rem; }
 .report-block h4 { margin: 0 0 6px; font-size: 0.92rem; }
-.report-block.greyed .type-name, .report-block.greyed .type-code, .report-block.greyed .traits,
+.report-block.greyed .type-name, .report-block.greyed .type-badges, .report-block.greyed .traits,
 .report-block.greyed .highlights, .report-block.greyed .radar-wrap { opacity: 0.45; }
-.type-name { font-size: 1.35rem; font-weight: 700; margin: 4px 0; }
-.type-code { display: flex; gap: 10px; align-items: baseline; margin: 0 0 8px; }
-.type-code .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.15em; font-weight: 600; }
-.type-code .grade { background: var(--accent-soft); color: var(--accent-strong); border-radius: var(--radius-s); padding: 1px 10px; font-size: 0.85rem; font-weight: 600; }
+.type-name { font-size: 1.35rem; font-weight: 700; margin: 4px 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+.type-name .reword { font-size: 0.8rem; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
+.type-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.type-badges .grade { background: var(--accent-soft); color: var(--accent-strong); border-radius: var(--radius-s); padding: 1px 10px; font-size: 0.85rem; font-weight: 600; }
+/* Stamps: outlined tags with a squared corner, like the card brackets. */
+.type-badges .stamp {
+    border: 1px solid var(--accent); color: var(--accent-strong); border-radius: var(--radius-s) 0 var(--radius-s) 0;
+    padding: 0 9px; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.02em;
+}
 .traits, .highlights { margin: 0 0 8px; padding-left: 1.2em; }
 .highlights { color: var(--accent-strong); }
 .footnote { margin-top: 8px; font-size: 0.82rem; }
