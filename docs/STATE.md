@@ -11,7 +11,7 @@
 - Live since 2026-12-13 (run 49165720193): anonymous calibration upload + consent card
   (`src/public/calibration.js`, `src/calibration-*.js`, `/api/calibration`; schema 1 in
   `docs/accounts-and-data.md` §8). Enabled on the server (CALIBRATION_DIR on the /data
-  volume); no rows yet.
+  volume); 4 rows on 2026-12-14.
 - Live since 2026-12-14 (run 49186989108): 3D entry animation (`src/public/intro.js`, `#intro` in
   `index.html`; dark scene, blueprint palette in light) and a tactical art pass in `styles.css`.
 - Live since 2026-12-14 (run 49194965662): play style v2 (`docs/play-style-v2.md`):
