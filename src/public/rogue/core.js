@@ -74,6 +74,18 @@ export function pictureOf(value) {
     return ''
 }
 
+// Skland's rogue answer carries no operator or relic pictures, but Hypergryph's web CDN
+// serves the game's art by asset id (checked 2026-12-14: square avatars, relic icons).
+const GAME_ASSETS = 'https://web.hycdn.cn/arknights/game/assets/'
+const CHAR_ID = /^char_[a-z0-9_]{1,59}$/
+const ITEM_ID = /^rogue_[a-z0-9_]{1,58}$/
+
+/** An operator's square avatar on the CDN, from a char id such as char_002_amiya; '' otherwise. */
+export const operatorPicture = id => (typeof id === 'string' && CHAR_ID.test(id) ? `${GAME_ASSETS}char/avatar/${id}.png` : '')
+
+/** A rogue item's icon (relic, totem) on the CDN, from an id such as rogue_4_relic_a01; '' otherwise. */
+export const itemPicture = id => (typeof id === 'string' && ITEM_ID.test(id) ? `${GAME_ASSETS}roguelike_item/${id}.png` : '')
+
 /** Seconds or milliseconds (number or string) → milliseconds; null when missing or invalid. */
 export function tsMs(value) {
     const parsed = num(value)
@@ -283,7 +295,7 @@ function operator(value) {
     return {
         id: id ?? name,
         name: name || id,
-        image: pictureOf(value),
+        image: pictureOf(value) || operatorPicture(id),
         rarity: count(value.rarity),
         profession: text(value.profession),
         elite: count(value.evolvePhase),

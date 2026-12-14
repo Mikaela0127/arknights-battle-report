@@ -38,7 +38,7 @@ With `SITE=rogue` the same server runs the Integrated Strategies site from
 Node 22+ for the server and `node --test`. Runs in Docker.
 
 - `src/public/`: page (`index.html`, `app.js`), Skland client (`skland.js`), backup
-  crypto (`vault.js`), sliding selection (`slider.js`), share image (`share-card.js`), archive
+  crypto (`vault.js`), sliding selection (`slider.js`), menu sizing (`layout.js`), share image (`share-card.js`), archive
   rules and storage (`archive-core.js`, `archive-db.js`), languages (`i18n.js`,
   `strings.js`), console snippet and platform detection (`platform.js`), QR encoder
   (`qr-code.js`).

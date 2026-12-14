@@ -20,7 +20,7 @@ const root = join(fileURLToPath(new URL('.', import.meta.url)), 'public')
 const rogueRoot = join(root, 'rogue')
 export const SITES = ['stronghold', 'rogue']
 // Files of the Stronghold site that the rogue site loads too, at the same root paths.
-const SHARED = new Set(['styles.css', 'theme.js', 'i18n.js', 'strings.js', 'platform.js', 'skland.js', 'md5.js', 'qr-code.js', 'slider.js'])
+const SHARED = new Set(['styles.css', 'theme.js', 'i18n.js', 'strings.js', 'platform.js', 'skland.js', 'md5.js', 'qr-code.js', 'slider.js', 'layout.js'])
 const host = process.env.HOST || '127.0.0.1'
 const port = Number(process.env.PORT || 3001)
 

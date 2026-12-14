@@ -9,6 +9,7 @@ import { LANGUAGES, initialLanguage, saveLanguage } from '../i18n.js'
 import { PLATFORMS, buildSnippet, detectPlatform, platformNames } from '../platform.js'
 import { SklandError, createClient, credFromCode, normalizeCred, readAccountToken } from '../skland.js'
 import { encodeQr, qrPath } from '../qr-code.js'
+import { trackLayout } from '../layout.js'
 import { attachSlider } from '../slider.js'
 import { BOOTSTRAP_TOPIC, collectRogue, runsFromResponse, topicInfoFrom, topicOrder } from './core.js'
 import { openRogueStore } from './db.js'
@@ -639,6 +640,8 @@ async function clearRuns() {
 
 async function start() {
     $('language-pick').addEventListener('change', event => setLanguage(event.target.value))
+    // Menus open below the header and fit the visible area (layout.js).
+    trackLayout()
     $('theme-button').addEventListener('click', toggleTheme)
     const tabs = [...document.querySelectorAll('.method-tab')]
     for (const tab of tabs) {

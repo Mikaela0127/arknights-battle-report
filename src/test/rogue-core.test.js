@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    BOOTSTRAP_TOPIC, byNewest, careerFigures, collectRogue, fielded, flag, idOf, imageUrl, itemNames, itemPictures, mergeRun, newerTopicInfo, num,
+    BOOTSTRAP_TOPIC, byNewest, careerFigures, collectRogue, fielded, flag, idOf, imageUrl, itemNames, itemPicture, itemPictures, mergeRun, newerTopicInfo, num,
+    operatorPicture,
     parseTopics, pictureOf, plainText, readRun, richText, rogueFields, runTopicHint, runsFromResponse, toStoredRun, topicInfoFrom, topicOrder,
     topicStats, tsMs, validTopicId
 } from '../public/rogue/core.js'
@@ -309,14 +310,27 @@ test('pictures reach themes, squads, operators and collectibles', () => {
     const face = 'https://web.hycdn.cn/char_1.png'
     const run = readRun(toStoredRun('1', 'rogue_4', record('r1', {
         band: { id: 'rogue_4_band_3', name: '突击战术分队', pic: 'https://web.hycdn.cn/band.png' },
-        troopChars: [op('char_1', '甲', { avatarUrl: face }), op('char_2', '乙', { avatarUrl: 'https://evil.com/b.png' })]
+        troopChars: [op('char_1', '甲', { avatarUrl: face }), op('char_2', '乙', { avatarUrl: 'https://evil.com/b.png' }), op('x/../y', '丙')]
     }), 1, false))
     assert.equal(run.band.image, 'https://web.hycdn.cn/band.png')
-    assert.deepEqual(run.troop.map(item => item.image), [face, ''])
+    // Skland's own picture first; else the CDN avatar by char id; nothing for an odd id.
+    assert.deepEqual(run.troop.map(item => item.image), [face, 'https://web.hycdn.cn/arknights/game/assets/char/avatar/char_2.png', ''])
     const stats = topicStats([run])
     assert.equal(stats.operators.find(item => item.id === 'char_1').image, face)
     assert.equal(stats.squads[0].image, 'https://web.hycdn.cn/band.png')
     const pictures = itemPictures({ a: { name: 'A', iconUrl: 'https://web.hycdn.cn/a.png' }, b: { name: 'B' }, c: { pic: 'ftp://web.hycdn.cn/c.png' } })
     assert.deepEqual([...pictures], [['a', 'https://web.hycdn.cn/a.png']])
     assert.equal(itemPictures(null).size, 0)
+})
+
+test('CDN pictures are built only from plain asset ids', () => {
+    assert.equal(operatorPicture('char_002_amiya'), 'https://web.hycdn.cn/arknights/game/assets/char/avatar/char_002_amiya.png')
+    assert.equal(itemPicture('rogue_4_relic_a01'), 'https://web.hycdn.cn/arknights/game/assets/roguelike_item/rogue_4_relic_a01.png')
+    for (const id of ['', null, undefined, 123, true, ['char_002_amiya'], { id: 'char_1' }, 'char_', 'rogue_',
+        'char_../x', 'char_A', 'Char_1', 'rogue_4_relic?x', 'token_1', 'rogue_4_relic_a01#', 'char_1\n']) {
+        assert.equal(operatorPicture(id), '', String(id))
+        assert.equal(itemPicture(id), '', String(id))
+    }
+    assert.equal(itemPicture('char_002_amiya'), '')
+    assert.equal(operatorPicture('rogue_4_relic_a01'), '')
 })
