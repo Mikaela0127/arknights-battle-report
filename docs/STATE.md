@@ -8,11 +8,11 @@
   image with `SITE=rogue` (`src/public/rogue/`), linked both ways via `PEER_URL`. Owner
   ran it once on a live account. Login lock fixes on both pages. Main merged in.
   Art pass done to `docs/design-system.md`: images (theme art, portraits, icons) and its
-  own entry animation (a run map), owner-approved 2026-12-14. Not merged.
+  own entry animation (a run map), owner-approved 2026-12-14. On main; rogue site not set up.
 
 ## Next step
-- Push to main: pre-push review converged (3 rounds). `git push origin HEAD:main`
-  (fast-forward; deploys), watch the release run, then the server steps below.
+- Pushed to main as b843fe4 (release run 49312966301 passed, live 2026-12-14). Local `main`
+  in the main checkout still needs `git merge --ff-only origin/main`.
 - Real-schema check in preview `rogue-dev`: log in, Update, compare "Fields received" with `docs/rogue-report.md`.
 - Two-draft text review of `src/public/rogue/rogue-strings.js` and `site.rogue`.
 - Server, only after the new image is live: `rogue-report` service + PEER_URL in the server's
