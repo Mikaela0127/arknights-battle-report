@@ -14,26 +14,25 @@
   volume); no rows yet.
 - Live since 2026-12-14 (run 49186989108): 3D entry animation (`src/public/intro.js`, `#intro` in
   `index.html`; dark scene, blueprint palette in light) and a tactical art pass in `styles.css`.
-- Play-style v2 merged into main, not pushed (`docs/play-style-v2.md`):
+- Play-style v2 pushed 2026-12-14 (release run 49194965662) (`docs/play-style-v2.md`):
   `playStyle()` in `report-core.js`, reword button, stamps on the card and share image, `style.*` copy.
 
 ## Next step
-- Push main when the owner asks (push = deploy): T1 review of `git diff origin/main..HEAD`
-  and the disclosure scan first; then delete branch `feature/play-style-v2`.
+- Confirm the release: `gh run view 49194965662` passed, and the live `report-core.js`
+  contains `playStyle`; then record it under "Last verified".
 - Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8):
   read the calibration file, recompute anchors every 3 players until 30.
 
 ## Known broken / left alone
-- Anchors calibrated on one player only. main has unpushed docs commits; push with the next change.
+- Anchors calibrated on one player only; recheck when more data exists.
 - Images unseen with real metadata (hosts: bbs/web.hycdn.cn); ja alliance terms unverified.
 - No grid month labels; B服 untested; `grid.*` strings await text review; backup blobs unpadded.
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Play-style v2: owner approval to push.
 
 ## Last verified
 - 2026-12-14: `(cd src && npm test)` 121/121; run 49186989108 passed; live `intro.js` is the
   latest build; preview: intro in both themes, tap skips, page unlocks after the exit fade.
-- 2026-12-14, main after merge: `(cd src && npm test)` 126/126; preview: title, reword, stamps, share
-  image, en/ja copy.
+- 2026-12-14: `(cd src && npm test)` 127/127; T1 push review converged; preview: title,
+  reword, stamps, share image, en/ja copy. 區, nation titles and three stamps: unit tests only.
