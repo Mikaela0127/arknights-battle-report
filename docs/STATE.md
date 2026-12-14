@@ -6,16 +6,14 @@
 - 集成戰略 v1 live (`docs/rogue-report.md`): same image with `SITE=rogue`
   (`src/public/rogue/`), linked both ways via `PEER_URL` (server-only setting). Redesign
   (banner, averages strip, clear-rate bars, operator wall), CDN art and the menu fix pushed.
-- Committed, not pushed: the alliance tab counts only the ten core alliances (depth =
-  tier-2 share), 绝技 counts half in synergy (anchors moved down 0.5), upload schema 2
-  (server accepts 1 and 2); bilingual README; rename to `arknights-report` (links, image
-  path, `deploy/update.sh` reads an old-path `.env` once). T3 pre-push review: no blockers.
-
+- Pushed 1d5ed3f (release run 49389500986): core-only alliance tab, 绝技 half weight,
+  upload schema 2, bilingual README, rename to `arknights-report` (GitHub renamed). The new
+  image (public, signed, build 1501) is not on the server yet: it still runs the old path.
 ## Next step
-- Rename on GitHub (`gh repo rename arknights-report`), `git remote set-url`, push, watch
-  the release; the new GHCR package `arknights-report` must be made public (owner, in
-  Package settings); then copy `deploy/update.sh` to the server atomically (`.next` + mv,
-  owner's go-ahead) and watch one deploy. Do not delete the old package before that.
+- Server switch: owner loads the deploy key (`ssh-add ~/.ssh/netcup_deploy`) and approves;
+  then upload `deploy/update.sh` as `update.sh.next` in the deploy folder, check its hash,
+  back up the old one, `mv` it in place, and watch the timer deploy build 1501 (`.env` moves
+  to the new path). Log every command. Do not delete the old GHCR package before that.
 - Real-schema check: log in on `rogue-dev`, Update, compare with `docs/rogue-report.md`.
 - Text review of `src/public/rogue/rogue-strings.js`. At 7 uploads: pipe calibration.json
   into `node src/calibration-anchors.js` (synergy from schema 2 only), copy into `ANCHORS`.
@@ -28,7 +26,7 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Making the new GHCR package public; visual changes need owner approval.
+- Deploy key passphrase (owner) and approval for the server switch; visual changes too.
 - 集成戰略 runs in export/backup? Push = deploy (high-risk review).
 
 ## Last verified
