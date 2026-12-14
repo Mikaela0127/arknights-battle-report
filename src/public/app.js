@@ -78,6 +78,8 @@ function toggleTheme() {
     document.documentElement.dataset.theme = theme
     try { globalThis.localStorage?.setItem(THEME_KEY, theme) } catch { /* not saved */ }
     renderTheme()
+    // The entry animation doubles as the transition between themes (intro.js).
+    document.dispatchEvent(new Event('abr:replay-intro'))
 }
 
 /** Unbound: a prominent bind button. Bound: a small round badge with the role's initial. */

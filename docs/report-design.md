@@ -40,6 +40,11 @@ Code: `src/public/report-core.js` (figures, anchors in `ANCHORS`), `report-view.
   leaves 极速 out; boss value median 1; active alliances median 4 (max 7); squad
   quality median 0.30 (p10 0.22, p90 0.36); matches per active day median 5 (max 47).
   Each scale puts that median near its middle. One player only: recheck with more.
+- 2026-12-14, first early recompute from N = 4 anonymous uploads (`src/calibration-anchors.js`,
+  rule in `docs/accounts-and-data.md` §8): each scale moved 4/14 of the way to the cohort
+  median, so the score-55 points are now Tempo 214 s, Synergy 6.3, Build 0.31 (were 220,
+  6, 0.29). Activity unchanged: uploads carry only a per-day bucket. Per the publishing
+  rule, only anchors, N and the date are recorded here, never per-player figures.
 - Interruptions all came at round 6 or later (clears take 14–15 rounds, 9 in 极速), so
   the "first third" rule for 死守 / 果断 stands.
 

@@ -1,25 +1,21 @@
 // Entry animation: a tactical board assembles in 3D, the title locks on, then the
-// view opens onto the page. It plays once per tab session and never when the
-// visitor prefers reduced motion. Loaded as a classic script in <head> so the
-// decision is made before the first paint; a CSS fail-safe hides the overlay even
-// if this script stops early.
+// view opens onto the page. It plays once per tab session on load, and again as the
+// transition after a theme switch (app.js dispatches REPLAY_EVENT on document). It
+// never plays when the visitor prefers reduced motion. Loaded as a classic script in
+// <head> so the first decision is made before the first paint; a CSS fail-safe hides
+// the overlay even if this script stops early.
 (() => {
     const KEY = 'abr.intro'
+    const REPLAY_EVENT = 'abr:replay-intro'
     const SIZE = 8
     const HOLD_MS = 2900
     const LEAVE_MS = 750
+    const SAFETY_MS = 7500
 
-    let seen = false
-    try { seen = sessionStorage.getItem(KEY) === '1' } catch { /* storage blocked: play */ }
-    // A tab opened in the background would hold the scroll lock unseen: skip there too.
-    if (seen || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const root = document.documentElement
-    root.dataset.intro = 'play'
-
+    const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
     const remember = () => { try { sessionStorage.setItem(KEY, '1') } catch { /* ignore */ } }
     const release = () => { delete root.dataset.intro }
-    // Whatever happens below, the page is never left locked.
-    setTimeout(() => { if (root.dataset.intro === 'play') { document.getElementById('intro')?.remove(); release() } }, 7500)
 
     function buildBoard(board) {
         const centre = (SIZE - 1) / 2
@@ -39,47 +35,78 @@
                 fragment.append(tile)
             }
         }
-        board.append(fragment)
+        board.replaceChildren(fragment)
     }
 
-    function start() {
+    // The run in progress, so a new play() can end it first.
+    let stopCurrent = null
+
+    // Resets the overlay to its starting pose (hidden) instead of removing it, so it
+    // can play again. Whatever happens, the page is never left locked.
+    function play() {
+        stopCurrent?.()
         const overlay = document.getElementById('intro')
         const board = overlay?.querySelector('.intro-board')
-        if (!board) { overlay?.remove(); release(); return }
+        if (!board) { release(); return }
+        release()
+        overlay.classList.remove('run', 'leave')
+        root.classList.remove('intro-reveal')
         buildBoard(board)
+        // Restyle once without the attribute, so the CSS fail-safe timer restarts too.
+        void overlay.offsetWidth
+        root.dataset.intro = 'play'
 
+        const listeners = new AbortController()
+        const timers = []
+        const later = (fn, ms) => timers.push(setTimeout(fn, ms))
         let leaving = false
-        let holdTimer = 0
-        const finish = () => {
-            overlay.remove()
+        const stop = () => {
+            listeners.abort()
+            timers.forEach(clearTimeout)
+            overlay.classList.remove('run', 'leave')
+            board.replaceChildren()
             release()
+            if (stopCurrent === stop) stopCurrent = null
         }
+        stopCurrent = stop
         const leave = () => {
             if (leaving) return
             leaving = true
-            clearTimeout(holdTimer)
             remember()
             overlay.classList.add('leave')
             // The page rises into place as the view opens.
             root.classList.add('intro-reveal')
             setTimeout(() => root.classList.remove('intro-reveal'), LEAVE_MS + 1200)
-            setTimeout(finish, LEAVE_MS)
+            later(stop, LEAVE_MS)
         }
+        later(stop, SAFETY_MS)
         // Any press skips: the page behind is already usable.
-        overlay.addEventListener('pointerdown', leave)
-        addEventListener('keydown', leave, { once: true })
+        overlay.addEventListener('pointerdown', leave, { signal: listeners.signal })
+        addEventListener('keydown', leave, { signal: listeners.signal })
 
         // Two frames, so the starting pose is painted before the transitions run.
         requestAnimationFrame(() => requestAnimationFrame(() => {
-            if (!overlay.isConnected) return // already removed by the safety timer
+            if (stopCurrent !== stop || leaving) return
             overlay.classList.add('run')
-            holdTimer = setTimeout(leave, HOLD_MS)
+            later(leave, HOLD_MS)
         }))
     }
 
-    const safeStart = () => {
-        try { start() } catch { document.getElementById('intro')?.remove(); release() }
+    const safePlay = () => {
+        try { play() } catch { stopCurrent?.(); release() }
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeStart, { once: true })
-    else safeStart()
+    const whenReady = fn => {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true })
+        else fn()
+    }
+
+    document.addEventListener(REPLAY_EVENT, () => { if (!reducedMotion()) whenReady(safePlay) })
+
+    let seen = false
+    try { seen = sessionStorage.getItem(KEY) === '1' } catch { /* storage blocked: play */ }
+    // A tab opened in the background would hold the scroll lock unseen: skip there too.
+    if (seen || document.hidden || reducedMotion()) return
+    // Set before the first paint, so the page never flashes before the overlay.
+    root.dataset.intro = 'play'
+    whenReady(safePlay)
 })()

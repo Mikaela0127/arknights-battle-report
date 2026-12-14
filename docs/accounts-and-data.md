@@ -295,6 +295,11 @@ Answered 2026-12-13:
      new players. Each early anchor is a blend: (n × cohort value + k × current value) /
      (n + k), with k = 10. This keeps a cohort of 3 from replacing the one-player anchors
      outright, and from publishing values that sit close to one person's figures.
+   - As built (`src/calibration-anchors.js`): the cohort scale is the current one moved
+     onto the median of the players' medians, so each point shifts by n/(n+k) of that
+     gap and the spread stays until a gate. At least 3 players per measure. Tempo uses
+     the non-极速 seconds per round weighted by difficulty share. First run 2026-12-14
+     with n = 4 (Tempo, Synergy, Build); Activity stays (only a coarse bucket is sent).
 5. Teammates' data stays in local records for now; it is never uploaded.
 6. Privacy contact: the repository's GitHub Issues page.
 
