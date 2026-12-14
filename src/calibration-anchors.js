@@ -37,7 +37,8 @@ export function median(values) {
 /**
  * One player's figure per anchored measure, from the medians in their upload: tempo is
  * the seconds per round outside 极速, weighted by how often each difficulty was played.
- * A measure the upload lacks is null.
+ * A measure the upload lacks is null. Synergy needs schema 2: earlier uploads counted
+ * 绝技 at full weight, which the radar no longer does.
  */
 export function playerFigures(payload) {
     const stats = isRecord(payload?.stats) ? payload.stats : {}
@@ -56,7 +57,7 @@ export function playerFigures(payload) {
     }
     return {
         tempo: weight > 0 ? finite(weighted / weight) : null,
-        synergy: p50(stats.synergy),
+        synergy: payload?.schema >= 2 ? p50(stats.synergy) : null,
         build: p50(stats.squadQuality)
     }
 }

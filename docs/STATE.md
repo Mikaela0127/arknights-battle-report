@@ -1,18 +1,18 @@
 # State: arknights-report
 
 ## Working on / how far
-- Increments 1–3 done: binding, archive, export/import, report (`docs/report-design.md`).
-- Live: backups, calibration upload, entry animation, play style v2, the locked design
-  (`docs/design-system.md`, owner-approved 2026-12-14, run 49306705017).
+- Live: binding, archive, report, backups, calibration upload, play style v2, the locked
+  design (`docs/design-system.md`, owner-approved 2026-12-14).
 - 集成戰略 v1 live (`docs/rogue-report.md`): an independent site, same image with
   `SITE=rogue` (`src/public/rogue/`), linked both ways via `PEER_URL`; its own entry
   animation, owner-approved 2026-12-14. Server setup not done yet.
-- Play style split into 總評 / 盟約 tabs (`docs/alliance-style.md`), pushed 2026-12-14;
-  the alliance tab's thresholds are first guesses.
-
+- 總評 / 盟約 tabs live (`docs/alliance-style.md`). Committed, not pushed: the alliance tab
+  counts only the ten core alliances (depth = tier-2 share), 绝技 counts half in synergy
+  (anchors moved down 0.5), upload schema 2 (server accepts 1 and 2).
 ## Next step
-- Real-schema check in preview `rogue-dev`: log in, Update, compare "Fields received" with `docs/rogue-report.md`.
-- Two-draft text review of `src/public/rogue/rogue-strings.js` and `site.rogue`.
+- Push (T2 review first: the server's upload check changed). Repo rename and README: see chat.
+- 集成戰略: real-schema check in preview `rogue-dev` against `docs/rogue-report.md`; two-draft
+  text review of `src/public/rogue/rogue-strings.js`.
 - Server: `rogue-report` service + PEER_URL in the server's compose.override.yml, a Caddy site
   in the shared Caddyfile; DNS for the rogue domain (waits for the owner's approval).
 - At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
@@ -24,13 +24,11 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Whether to rename the GitHub repo, image and site title (server pulls by image name).
-- Major visual changes need the owner's approval (`docs/design-system.md`).
+- Repo/image/site rename? Major visual changes need approval (`docs/design-system.md`).
 - 集成戰略: include runs in export/backup? keep the `/user/me` fallback? Push is a deploy:
   review it as high-risk. Owner: confirm the rogue domain (the one given resolves elsewhere).
 
 ## Last verified
-- 2026-12-14 (main after the alliance-tab merge): `(cd src && npm test)` 170/170. Earlier, rogue branch: `docker build -t
-  arknights-battle-report:dev src` + previews `battle-report-dev` and `rogue-dev`, stubbed
-  Skland: bind, update, unbind mid-task, failed QR, four languages, dark, 375 px, links;
-  art pass: intro light/dark/375 px, Enter/Space skip, synthetic runs, image fallbacks.
+- 2026-12-14, core-only alliance rules: `(cd src && npm test)` 170/170; preview on :3002.
+- Earlier: `docker build -t arknights-battle-report:dev src`, previews `battle-report-dev` and
+  `rogue-dev` (stubbed Skland, four languages, dark, 375 px); tabs checked in preview.

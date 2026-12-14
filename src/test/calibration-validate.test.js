@@ -6,7 +6,7 @@ const q = (p25, p50, p75) => ({ p25, p50, p75 })
 
 function fullPayload() {
     return {
-        schema: 1,
+        schema: 2,
         matchTier: '25-49',
         perActiveDay: '2-3',
         modes: { SINGLE: 0.67, MULTI: 0.33 },
@@ -30,7 +30,7 @@ function fullPayload() {
 
 function minimalPayload() {
     return {
-        schema: 1,
+        schema: 2,
         matchTier: '10-24',
         perActiveDay: '1',
         modes: { SINGLE: 1 },
@@ -83,7 +83,8 @@ test('rejects unknown and missing top-level keys, including identity fields', ()
 })
 
 test('rejects wrong schema and bad enums', () => {
-    assert.equal(payloadProblem(changed(p => { p.schema = 2 })), 'schema')
+    assert.equal(payloadProblem(changed(p => { p.schema = 3 })), 'schema')
+    assert.equal(payloadProblem(changed(p => { p.schema = 1 })), null) // older clients still accepted
     assert.equal(payloadProblem(changed(p => { p.schema = '1' })), 'schema')
     assert.equal(payloadProblem(changed(p => { p.matchTier = '9' })), 'matchTier')
     assert.equal(payloadProblem(changed(p => { p.matchTier = 37 })), 'matchTier')

@@ -55,7 +55,7 @@ const isQ = q => q && Object.keys(q).sort().join() === 'p25,p50,p75' && q.p25 <=
 
 function assertSpec(payload) {
     assert.deepEqual(Object.keys(payload).sort(), TOP_KEYS)
-    assert.equal(payload.schema, 1)
+    assert.equal(payload.schema, 2)
     assert.ok(['10-24', '25-49', '50-99', '100+'].includes(payload.matchTier))
     assert.ok(['1', '2-3', '4-7', '8+'].includes(payload.perActiveDay))
     const modes = Object.keys(payload.modes)

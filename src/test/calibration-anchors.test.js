@@ -12,6 +12,7 @@ test('median handles odd, even and empty lists', () => {
 
 test('playerFigures weights tempo by non-极速 difficulty share', () => {
     const figures = playerFigures({
+        schema: 2,
         difficulties: { ABYSS: 0.6, HARD: 0.2, FAST: 0.2 },
         stats: {
             secondsPerRoundByDifficulty: { ABYSS: q(200), HARD: q(100), FAST: q(60) },
@@ -22,6 +23,8 @@ test('playerFigures weights tempo by non-极速 difficulty share', () => {
     assert.equal(figures.tempo, 175) // (0.6 × 200 + 0.2 × 100) / 0.8
     assert.equal(figures.synergy, 6)
     assert.equal(figures.build, 0.3)
+    // Schema 1 counted 绝技 at full weight: its synergy is left out.
+    assert.equal(playerFigures({ schema: 1, stats: { synergy: q(6), squadQuality: q(0.3) } }).synergy, null)
     assert.deepEqual(playerFigures({ difficulties: { FAST: 1 }, stats: { secondsPerRoundByDifficulty: { FAST: q(60) } } }),
         { tempo: null, synergy: null, build: null })
     assert.deepEqual(playerFigures(null), { tempo: null, synergy: null, build: null })
@@ -46,7 +49,7 @@ test('blend moves every point by n/(n+k) of the gap and keeps scores', () => {
 
 test('recompute leaves a measure alone below three players', () => {
     const current = { tempo: [[400, 0], [220, 55], [110, 100]], synergy: [[0, 0], [6, 55], [12, 100]], build: [[0.1, 0], [0.29, 55], [0.48, 100]] }
-    const row = (synergy, build) => ({ payload: { stats: { synergy: q(synergy), squadQuality: q(build) } } })
+    const row = (synergy, build) => ({ payload: { schema: 2, stats: { synergy: q(synergy), squadQuality: q(build) } } })
     const result = recompute([row(8, 0.3), row(9, 0.3), row(10, 0.3)], current)
     assert.equal(result.players, 3)
     assert.equal(result.measures.synergy.cohort, 9)

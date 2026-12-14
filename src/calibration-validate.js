@@ -6,7 +6,8 @@
 /** A submission secret: 256 random bits as lowercase hex. Only its SHA-256 is stored. */
 export const SECRET = /^[0-9a-f]{64}$/
 
-export const SCHEMA = 1
+// 1: original; 2 (2026-12-14): synergy counts 绝技 at half weight. Both are accepted.
+export const SCHEMAS = new Set([1, 2])
 const MATCH_TIERS = new Set(['10-24', '25-49', '50-99', '100+'])
 const PER_ACTIVE_DAY = new Set(['1', '2-3', '4-7', '8+'])
 const DIFFICULTIES = new Set(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'FAST', 'OTHER'])
@@ -78,7 +79,7 @@ function quartiles(q, bound) {
 export function payloadProblem(p) {
     if (!isRecord(p)) return 'not an object'
     if (!hasExactly(p, TOP_KEYS)) return 'keys'
-    if (p.schema !== SCHEMA) return 'schema'
+    if (!SCHEMAS.has(p.schema)) return 'schema'
     if (!MATCH_TIERS.has(p.matchTier)) return 'matchTier'
     if (!PER_ACTIVE_DAY.has(p.perActiveDay)) return 'perActiveDay'
 

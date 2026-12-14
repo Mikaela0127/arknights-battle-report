@@ -25,7 +25,9 @@ export const ANCHORS = {
     // 52 of 64 clears were 极速). Medians below are the user's 终极 matches.
     // Sum of alliance tiers per match (`synergyPoints`); calibration v5: median 6, p25 5,
     // p75 8, max 10 outside 极速 (47 matches); squads explained 96% of people-count tiers.
-    synergy: [[0.3, 0], [3.3, 25], [6.3, 55], [9.3, 85], [12.3, 100]],
+    // Moved down 0.5 on 2026-12-14 when 绝技 went to half weight (it is in nearly every
+    // match, worth at least 0.5 less now); schema-2 uploads will recalibrate it.
+    synergy: [[-0.2, 0], [2.8, 25], [5.8, 55], [8.8, 85], [11.8, 100]],
     build: [[0.12, 0], [0.22, 30], [0.31, 55], [0.4, 80], [0.5, 100]], // squad quality 0–1 outside 极速
     activityPerDay: [[1, 0], [3, 35], [6, 65], [10, 90], [15, 100]] // matches per active day (median 5)
 }
@@ -218,7 +220,8 @@ export function radar(matches, { from, to, firstStored = null, charBonds = new M
     axes.tempo = perRound === null ? null : { value: perRound, score: scale(perRound, ANCHORS.tempo) }
 
     // Synergy: the tiers a match's alliances reached (see allianceTier). Core and additional
-    // alliances count alike, since a build can win on additional ones alone.
+    // alliances count alike, since a build can win on additional ones alone; 绝技 counts
+    // half (SYNERGY_WEIGHT).
     const developed = games.filter(match => match.difficulty !== 'FAST')
     const withBonds = developed.filter(match => match.bonds)
     const synergy = withBonds.map(match => synergyPoints(match, charBonds))
@@ -439,18 +442,20 @@ export function playStyle(matches, axes) {
 }
 
 /**
- * The alliance side of the play style (docs/alliance-style.md): { n, focus, depth, mix as
- * { tier, rank } or null, leads (the dimensions tied for the modifier: 'depth', 'mix'), favourite ({ id, share } or null),
- * nation, qu, top: up to three { id, n, share, wins, known, bestTier } }. Counts only
- * matches with alliance data; n < 3 means too few to evaluate.
+ * The alliance side of the play style (docs/alliance-style.md), over the ten core (nation)
+ * alliances only: additional ones such as 绝技 are side effects of the board, not a
+ * choice of camp. { n, focus, depth as { tier, rank } or null, leads (['depth'] or []),
+ * favourite ({ id, share } or null), nation, qu, top: up to three { id, n, share, wins,
+ * known, bestTier } }. n counts matches with alliance data; under 3 is too few.
  */
 export function allianceStyle(matches, axes, { allianceKind = new Map(), charBonds = new Map() } = {}) {
     const games = rated(matches)
     const withBonds = games.filter(match => match.bonds)
     const n = withBonds.length
+    const coreOf = match => match.bonds.filter(bond => allianceKind.get(bond.id) === 1 || Object.hasOwn(NATIONS, bond.id))
     const entries = new Map()
     for (const match of withBonds) {
-        for (const bond of match.bonds) {
+        for (const bond of coreOf(match)) {
             const entry = entries.get(bond.id) ?? { id: bond.id, n: 0, wins: 0, known: 0, bestTier: 0 }
             entry.n++
             if (match.won !== null) { entry.known++; if (match.won) entry.wins++ }
@@ -462,14 +467,14 @@ export function allianceStyle(matches, axes, { allianceKind = new Map(), charBon
     const top = ranked.slice(0, 3).map(entry => ({ ...entry, share: shareOf(entry.n, n) }))
     const known = games.filter(match => match.won !== null).length
     const result = {
-        n, focus: null, depth: null, mix: null, leads: [], favourite: null, top,
+        n, focus: null, depth: null, leads: [], favourite: null, top,
         nation: dominantNation(games),
         qu: known >= 8 && axes.win !== null && axes.win !== undefined && axes.win.score < 30
     }
     if (n < 3) return result
 
-    // Focus: how much one alliance dominates; it names the player.
-    const withAny = withBonds.filter(match => match.bonds.length).length
+    // Focus: how much one core alliance dominates; it names the player.
+    const withAny = withBonds.filter(match => coreOf(match).length).length
     const share = top[0]?.share ?? 0
     if (shareOf(withAny, n) < 0.3) result.focus = tierOf('bare', 2)
     else if (share >= 0.6) result.focus = tierOf('loyal', share >= 0.8 ? 3 : 2)
@@ -478,30 +483,19 @@ export function allianceStyle(matches, axes, { allianceKind = new Map(), charBon
     else result.focus = tierOf('balanced', 0)
     if (top[0] && result.focus.tier !== 'bare') result.favourite = { id: top[0].id, share }
 
-    // Depth: the radar synergy score (tier points per match); meaningless when alliances are rare.
-    const synergy = axes.synergy?.score ?? null
-    if (synergy !== null && result.focus.tier !== 'bare') {
-        result.depth = synergy >= 68 ? tierOf('deep', 2) : synergy < 38 ? tierOf('light', 2) : tierOf('steady', 0)
-    }
-
-    // Mix: core against additional alliances, over activations of a known kind.
-    let core = 0
-    let additional = 0
-    for (const match of withBonds) {
-        for (const bond of match.bonds) {
-            const kind = allianceKind.get(bond.id)
-            if (kind === 1) core++
-            else if (kind === 2) additional++
+    // Depth: how often a core alliance reached tier 2 (six operators), outside 极速 (its
+    // nine rounds end before squads grow) and only where the final squad shows the tier.
+    if (result.focus.tier !== 'bare') {
+        const tiers = withBonds.filter(match => match.difficulty !== 'FAST')
+            .map(match => coreOf(match).map(bond => allianceTier(match, bond, charBonds)))
+            .filter(list => list.length && list.every(tier => tier !== null))
+            .map(list => Math.max(...list))
+        if (tiers.length >= 3) {
+            const second = shareOf(tiers.filter(tier => tier >= 2).length, tiers.length)
+            result.depth = second >= 0.4 ? tierOf('deep', 2) : second < 0.05 ? tierOf('light', 2) : tierOf('steady', 0)
+            result.leads = ['depth']
         }
     }
-    if (core + additional >= 6) {
-        const extra = additional / (core + additional)
-        result.mix = extra >= 0.5 ? tierOf('additional', 2) : extra <= 0.15 ? tierOf('core', 1) : tierOf('mixed', 0)
-    }
-    // The modifier's source: the higher rank; on a tie the view picks one by seed.
-    const ranks = ['depth', 'mix'].filter(key => result[key])
-    const best = Math.max(-1, ...ranks.map(key => result[key].rank))
-    result.leads = ranks.filter(key => result[key].rank === best)
     return result
 }
 
@@ -695,9 +689,13 @@ export function allianceTier(match, bond, charBonds) {
     return members.size >= second ? 2 : 1
 }
 
-/** Synergy points of a match: each activated alliance counts its tier, at least 1. */
+// 绝技 activates from any elite operators, so nearly every match has it; it says little
+// about building around alliances and counts half (owner, 2026-12-14).
+export const SYNERGY_WEIGHT = { suntShip: 0.5 }
+
+/** Synergy points of a match: each activated alliance counts its tier (at least 1) times its weight. */
 export function synergyPoints(match, charBonds) {
-    return (match.bonds ?? []).reduce((sum, bond) => sum + Math.max(1, allianceTier(match, bond, charBonds) ?? 1), 0)
+    return (match.bonds ?? []).reduce((sum, bond) => sum + (Object.hasOwn(SYNERGY_WEIGHT, bond.id) ? SYNERGY_WEIGHT[bond.id] : 1) * Math.max(1, allianceTier(match, bond, charBonds) ?? 1), 0)
 }
 
 /** Image hosts the page may load from (Hypergryph's CDNs); anything else is dropped. */

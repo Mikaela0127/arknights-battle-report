@@ -102,13 +102,11 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         const noun = ally.qu && nationName ? t('style.quNation', { nation: nationName })
             : nationName ? t(`style.landslide.${ally.nation}`)
                 : choose(`ally.noun.${ally.focus.tier}`, 'ally.noun')
-        // Depth and mix tied for the modifier: the seed (and reword) picks one.
-        const lead = ally.leads.length ? pick(ally.leads, seed, 'ally.lead', offset) : null
+        const lead = ally.leads[0] ?? null
         const title = lead ? t('style.name', { modifier: choose(`ally.mod.${lead}.${ally[lead].tier}`, 'ally.mod'), noun }) : noun
         const lines = [
             nationName ? choose('style.line.landslide', 'landslide', { nation: nationName }) : choose(`ally.line.focus.${ally.focus.tier}`, 'ally.line.focus', favourite),
-            ally.depth ? choose(`ally.line.depth.${ally.depth.tier}`, 'ally.line.depth') : null,
-            ally.mix ? choose(`ally.line.mix.${ally.mix.tier}`, 'ally.line.mix') : null
+            ally.depth ? choose(`ally.line.depth.${ally.depth.tier}`, 'ally.line.depth') : null
         ].filter(Boolean)
         return { title, lines }
     }
@@ -176,7 +174,7 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         typeName('alliance'),
         lineLists.alliance,
         topRows.length ? el('div', 'ally-top', el('p', 'ally-top-heading', t('ally.top')), el('ul', '', ...topRows)) : null,
-        footnote(t('ally.sample', { n: integer.format(ally.n) }), ['how.ally.focus', 'how.ally.depth', 'how.ally.mix', 'how.ally.nation', 'how.ally.top']
+        footnote(t('ally.sample', { n: integer.format(ally.n) }), ['how.ally.focus', 'how.ally.depth', 'how.ally.nation', 'how.ally.top']
             .map(key => t(key)), t))
     const tabSwitch = el('div', 'style-switch slider')
     tabSwitch.setAttribute('role', 'group')

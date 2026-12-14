@@ -6,7 +6,8 @@
 
 import { dayKey, nameIndex, rated, readMatch, synergyPoints } from './report-core.js'
 
-export const SCHEMA = 1
+// 2 (2026-12-14): synergy counts 绝技 at half weight (SYNERGY_WEIGHT in report-core.js).
+export const SCHEMA = 2
 export const CONSENT_VERSION = 1 // bump when the payload changes: everyone is asked again
 export const CONSENT_KEY = 'abr.calib'
 export const MIN_RATED = 10 // no upload below this many rated matches
