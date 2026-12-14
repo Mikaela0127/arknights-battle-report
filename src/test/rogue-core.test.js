@@ -326,7 +326,8 @@ test('pictures reach themes, squads, operators and collectibles', () => {
 test('CDN pictures are built only from plain asset ids', () => {
     assert.equal(operatorPicture('char_002_amiya'), 'https://web.hycdn.cn/arknights/game/assets/char/avatar/char_002_amiya.png')
     assert.equal(itemPicture('rogue_4_relic_a01'), 'https://web.hycdn.cn/arknights/game/assets/roguelike_item/rogue_4_relic_a01.png')
-    for (const id of ['', null, 'char_../x', 'char_A', 'Char_1', 'rogue_4_relic?x', 'token_1', 'rogue_4_relic_a01#']) {
+    for (const id of ['', null, undefined, 123, true, ['char_002_amiya'], { id: 'char_1' }, 'char_', 'rogue_',
+        'char_../x', 'char_A', 'Char_1', 'rogue_4_relic?x', 'token_1', 'rogue_4_relic_a01#', 'char_1\n']) {
         assert.equal(operatorPicture(id), '', String(id))
         assert.equal(itemPicture(id), '', String(id))
     }

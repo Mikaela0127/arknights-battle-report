@@ -145,11 +145,12 @@ function strip(figures) {
 /** A thin bar filled to `share` (0..1); the width goes in through the CSSOM, not markup. */
 function bar(share) {
     const fill = el('i', '')
-    fill.style.setProperty('--w', String(Math.max(0, Math.min(1, share))))
+    fill.style.setProperty('--w', String(Number.isFinite(share) ? Math.max(0, Math.min(1, share)) : 0))
     return el('span', 'most-bar', fill)
 }
 
 function lists(stats, { t, integer, percent }) {
+    const runsText = item => t('rogue.runs', { n: integer.format(item.n) })
     // Difficulty and squad rows carry a bar of their clear rate.
     const column = (heading, items, line, detail, empty, note = null) => el('div', 'most-column', el('h4', '', heading),
         items.length
@@ -172,7 +173,6 @@ function lists(stats, { t, integer, percent }) {
             : el('p', 'note', t('rogue.none')),
         stats.opSample && stats.opSample < stats.runs
             ? el('p', 'note', t('rogue.opCoverage', { n: integer.format(stats.opSample), m: integer.format(stats.runs) })) : null)
-    const runsText = item => t('rogue.runs', { n: integer.format(item.n) })
     return el('div', 'report-block most',
         el('div', 'most-grid',
             column(t('rogue.grades'), stats.grades, item => t('rogue.grade', { n: integer.format(item.grade) }),
@@ -247,12 +247,12 @@ function runCard(run, relics, { t, language, integer }) {
 
 /** The run's collectibles as a row of icons (names on hover); those without a picture are left to Details. */
 function relicStrip(ids, relics, max = 14) {
-    const icons = ids.map(id => ({ id, url: relics.pictures.get(id) || itemPicture(id) })).filter(item => item.url)
+    const icons = [...new Set(ids)].map(id => ({ id, url: relics.pictures.get(id) || itemPicture(id) })).filter(item => item.url)
     if (!icons.length) return null
     const shown = icons.slice(0, max).map(({ id, url }) => {
         const name = relics.names.get(id) ?? id
         const icon = picture(url, 'strip-relic', name)
-        icon.title = name
+        if (icon) icon.title = name
         return icon
     })
     return el('div', 'relic-strip', ...shown, icons.length > max ? el('span', 'note', `+${icons.length - max}`) : null)

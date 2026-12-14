@@ -83,6 +83,10 @@
     --cell-radius: 6px;           /* calendar cells and chart columns */
     --pill-radius: 999px;         /* chips, tags, the grade badge */
 }
+/* The visible height when layout.js has not set --vv-h (no visualViewport): 100dvh
+   where supported, else 100vh. Chosen here so the menu calc() never turns invalid. */
+:root { --vv-fallback: 100vh; }
+@supports (height: 100dvh) { :root { --vv-fallback: 100dvh; } }
 /* Keep iOS from enlarging text on rotation; buttons react without the double-tap delay. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 button, .button, select, summary { touch-action: manipulation; }
@@ -115,10 +119,12 @@ label.button:has(+ input:focus-visible) { outline: 3px solid var(--focus); outli
     background: var(--control-selected); color: var(--accent-strong); border-color: transparent;
 }
 .menu {
-    position: fixed; inset: calc(var(--header-h, 56px) + 4px + var(--vv-top, 0px)) auto auto auto; margin: 0;
-    /* Sized by the visible area (layout.js): 100vh runs past the bottom on iPad Safari. */
-    width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - var(--header-h, 56px) - 16px);
-    max-height: calc(var(--vv-h, 100dvh) - var(--header-h, 56px) - 16px); overflow: auto;
+    /* Sized by the visible area (layout.js): 100vh runs past the bottom on iPad Safari.
+       Only the part of the header still inside the visible area is kept clear, so a
+       keyboard or zoom that pans the view down leaves no dead gap above the menu. */
+    position: fixed; inset: calc(max(var(--header-h, 56px), var(--vv-top, 0px)) + 4px) auto auto auto; margin: 0;
+    width: min(460px, calc(100vw - 24px)); overflow: auto;
+    max-height: calc(var(--vv-h, var(--vv-fallback)) - max(0px, var(--header-h, 56px) - var(--vv-top, 0px)) - 16px);
     /* A scroll that reaches the menu's end stops there instead of moving the page behind. */
     overscroll-behavior: contain;
     padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--panel-radius);
@@ -428,7 +434,7 @@ footer button.link-button { color: var(--muted); font-size: 0.85rem; }
     .top .github-link { width: 34px; padding: 0; justify-content: center; }
     .github-text { display: none; }
     /* Menus become a sheet across the screen, whatever the scroll position. */
-    .menu { inset: calc(8px + var(--vv-top, 0px)) 8px auto 8px; width: auto; max-height: calc(var(--vv-h, 100dvh) - 16px); padding: 14px; }
+    .menu { inset: calc(8px + var(--vv-top, 0px)) 8px auto 8px; width: auto; max-height: calc(var(--vv-h, var(--vv-fallback)) - 16px); padding: 14px; }
     main { margin: 12px auto; padding: 0 8px; gap: 12px; }
     .card { padding: 14px 12px; }
     .report-block { padding: 12px; }

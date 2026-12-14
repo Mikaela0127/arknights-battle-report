@@ -12,12 +12,22 @@ export function trackLayout(header = document.querySelector('.top')) {
         new ResizeObserver(() => style.setProperty('--header-h', `${header.offsetHeight}px`)).observe(header)
     }
     const view = globalThis.visualViewport
-    if (!view) return // the CSS falls back to 100dvh, then 100vh
+    if (!view) return // the CSS falls back to --vv-fallback (100dvh, else 100vh)
+    let height = -1
+    let top = -1
     const update = () => {
-        style.setProperty('--vv-h', `${Math.round(view.height)}px`)
-        style.setProperty('--vv-top', `${Math.max(0, Math.round(view.offsetTop))}px`)
+        const h = Math.round(view.height)
+        const t = Math.max(0, Math.round(view.offsetTop))
+        if (h !== height) style.setProperty('--vv-h', `${(height = h)}px`)
+        if (t !== top) style.setProperty('--vv-top', `${(top = t)}px`)
     }
     update()
     view.addEventListener('resize', update)
     view.addEventListener('scroll', update)
+    // When the keyboard opens the menu shrinks to the visible area; keep the field being
+    // typed in visible inside it rather than leaving it below the menu's scroll edge.
+    view.addEventListener('resize', () => {
+        const field = document.activeElement
+        if (field?.closest?.('.menu')) requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest' }))
+    })
 }
