@@ -13,10 +13,11 @@
     position: relative; overflow: hidden; isolation: isolate; display: grid;
     padding: 18px 22px; border: 1px solid var(--line); border-left: 3px solid var(--accent);
     border-radius: var(--panel-radius);
-    background: linear-gradient(110deg, var(--raised) 45%, var(--accent-soft));
+    /* Deepest at the right edge, fading to the plain surface towards the left. */
+    background: linear-gradient(110deg, var(--raised) 25%, color-mix(in srgb, var(--accent) 32%, var(--raised)));
 }
 .hero-art {
-    position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: 0.35;
+    position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: 0.45;
     mask-image: linear-gradient(90deg, transparent 20%, #000 75%);
 }
 .hero-text { display: grid; gap: 4px; }
