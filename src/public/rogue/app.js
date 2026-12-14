@@ -1,7 +1,10 @@
-// The Integrated Strategies (集成战略) site: its own page beside the Stronghold Protocol
-// one, sharing the Skland client, the login relay and the look. Login works as on the
-// Stronghold page (paste a Cred, scan a QR code, or an official-site token); the Cred is
-// held in memory only. Runs go to this site's own IndexedDB database.
+// The Integrated Strategies (集成战略) site: a site of its own (the server runs it with
+// SITE=rogue, at the root of its own domain), sharing the Skland client, the login relay
+// and the look with the Stronghold Protocol site. Login works as there (paste a Cred,
+// scan a QR code, or an official-site token); the Cred is held in memory only. Runs go to
+// this site's own IndexedDB database.
+// Shared modules are imported as '../x.js': in the browser that resolves to '/x.js' at
+// the site root, where the server serves the shared file; in the repo it names the file.
 import { LANGUAGES, initialLanguage, saveLanguage } from '../i18n.js'
 import { PLATFORMS, buildSnippet, detectPlatform, platformNames } from '../platform.js'
 import { SklandError, createClient, credFromCode, normalizeCred, readAccountToken } from '../skland.js'
@@ -9,7 +12,7 @@ import { encodeQr, qrPath } from '../qr-code.js'
 import { attachSlider } from '../slider.js'
 import { BOOTSTRAP_TOPIC, collectRogue, runsFromResponse, topicInfoFrom, topicOrder } from './core.js'
 import { openRogueStore } from './db.js'
-import { rogueTranslate } from './strings.js'
+import { rogueTranslate } from './rogue-strings.js'
 import { renderRogueReport } from './view.js'
 
 const $ = id => document.getElementById(id)

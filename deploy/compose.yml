@@ -15,8 +15,29 @@ services:
     environment:
       VAULT_DIR: /data/vaults
       CALIBRATION_DIR: /data/calibration
+      # The Integrated Strategies site, for the header link; leave out to hide the link.
+      PEER_URL: https://rogue.example.com/
     volumes:
       - backups:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
+
+  # The Integrated Strategies (集成战略) site: the same image with SITE=rogue, on its own
+  # domain. It keeps nothing on the server (no backups, no calibration), so no volume.
+  # Add it only once an image that knows SITE runs: if its first start fails, update.sh
+  # rolls back to the older image, which would serve the Stronghold site here.
+  rogue-report:
+    image: ${IMAGE:?run update.sh first}
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:3002:3001"
+    read_only: true
+    environment:
+      SITE: rogue
+      PEER_URL: https://report.example.com/
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m

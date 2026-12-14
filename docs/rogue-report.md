@@ -7,9 +7,16 @@ unchecked; see "Unverified".
 
 ## What v1 does
 
-- A site of its own at `/rogue/`, in the Stronghold page's style. The two pages link
-  to each other from the header; the Stronghold page is otherwise unchanged (owner's
-  decision, 2026-12-14, after a first version put both behind one switch).
+- An independent site on its own domain, in the Stronghold page's style (owner's
+  decision, 2026-12-14, after a switch on one page and then a `/rogue/` path). The same
+  image serves it with `SITE=rogue`: `src/public/rogue/` at the root, plus an allowlist
+  of shared files from `src/public` (`server.js`, `SHARED`). The Stronghold site never
+  serves `src/public/rogue/`. Each header links to the other site at `PEER_URL`
+  (deploy setting; the link is left out when unset). Backups and calibration stay off
+  on this site. Being another origin, it shares no storage with the Stronghold site.
+  Deploy order: let the image with `SITE` support go live first, then add the
+  `rogue-report` service (`deploy/compose.yml`); a rollback to an older image would
+  otherwise serve the Stronghold site on the new domain.
 - Login works as on the Stronghold page (paste a Cred, QR code, official-site token),
   through the same relay; the Cred stays in this page's memory. Binding reads only the
   role list. Logins are not shared between the two pages.
@@ -25,8 +32,8 @@ unchecked; see "Unverified".
 
 Code in `src/public/rogue/`: `core.js` (pure rules, tested in
 `src/test/rogue-core.test.js`), `db.js` (IndexedDB), `view.js` (DOM), `app.js` (login,
-update, wiring; the login part is a copy of the Stronghold page's), `strings.js` (this
-site's text, falling back to `../strings.js`), `index.html`, `rogue.css`. Shared:
+update, wiring; the login part is a copy of the Stronghold page's), `rogue-strings.js`
+(this site's text, falling back to the shared `strings.js`), `index.html`, `rogue.css`. Shared:
 `userId()` and `rogue()` in `skland.js`, `styles.css`, `theme.js`, `i18n.js`.
 
 ## Requests
@@ -119,7 +126,7 @@ list keeps names after the Cred is gone.
 
 ## Copy
 
-This site's text (`src/public/rogue/strings.js`: `rogue.*` and the keys it overrides,
+This site's text (`src/public/rogue/rogue-strings.js`: `rogue.*` and the keys it overrides,
 such as `app.title`, `bind.intro`) and the Stronghold header link `site.rogue` were
 written in one pass for v1 and await the two-draft review. Terms to confirm there: ja 収集品 (collectibles; the JP wiki uses
 it), the English and Japanese names of 密文板 (shown as "Tablets (密文板)" and 密文板),

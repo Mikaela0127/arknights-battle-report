@@ -7,17 +7,17 @@
 - Live since 2026-12-13/14: recovery-code backups, anonymous calibration upload, 3D entry
   animation, play style v2 (`docs/play-style-v2.md`). Details in git history.
 - 2026-12-14: widening to a comprehensive Arknights report (folder renamed).
-- 集成戰略 v1 on its own branch (`docs/rogue-report.md`): a separate site at `/rogue/`
-  (`src/public/rogue/`), linked from the Stronghold header, which is otherwise unchanged.
+- 集成戰略 v1 on its own branch (`docs/rogue-report.md`): an independent site, same image
+  with `SITE=rogue` (`src/public/rogue/`), linked both ways via `PEER_URL`.
   Owner ran it once on a live account; `endingText` is rich text, now parsed. Not merged.
 - Same branch: two login lock bugs fixed on both pages (failed QR, unbind mid-task).
 
 ## Next step
 - Owner reviews the branch: `git diff main...HEAD` (code in `src/public/rogue/`).
-- Real-schema check: build the image, start preview `battle-report-dev`, open
-  `http://localhost:3001/rogue/`, log in, Update, copy "Fields received"; compare with
-  "Unverified" in `docs/rogue-report.md`.
-- Two-draft text review of `src/public/rogue/strings.js` and `site.rogue`.
+- Real-schema check: build the image, start preview `rogue-dev` (`http://localhost:3003/`),
+  log in, Update, copy "Fields received"; compare with "Unverified" in `docs/rogue-report.md`.
+- Two-draft text review of `src/public/rogue/rogue-strings.js` and `site.rogue`.
+- Deploy: add the `rogue-report` service and Caddy site (`deploy/*` examples) on the server.
 
 ## Known broken / left alone
 - Anchors calibrated on one player only; images unseen with real metadata; ja alliance terms unverified.
@@ -32,7 +32,6 @@
   review it as high-risk (new Cred-signed requests).
 
 ## Last verified
-- 2026-12-14 (branch): `(cd src && npm test)` → 158/158. Then `docker build -t
-  arknights-battle-report:dev src` + preview `battle-report-dev` at `/rogue/` with synthetic
-  runs and a stubbed Skland: bind, update, unbind mid-update, failed QR, four languages,
-  dark, 375 px. `/`: failed QR, unbind mid-sync and mid-clear (login lock fixes).
+- 2026-12-14 (branch): `(cd src && npm test)` → 162/162. Then `docker build -t
+  arknights-battle-report:dev src` + previews `battle-report-dev` and `rogue-dev`, stubbed
+  Skland: bind, update, unbind mid-task, failed QR, four languages, dark, 375 px, links.

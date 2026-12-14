@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { LANGUAGES } from '../public/i18n.js'
 import { STRINGS } from '../public/strings.js'
-import { ROGUE_STRINGS, rogueTranslate } from '../public/rogue/strings.js'
+import { ROGUE_STRINGS, rogueTranslate } from '../public/rogue/rogue-strings.js'
 
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort().join(',')
 

@@ -1,4 +1,7 @@
-// Server for the page: static files from src/public, the login relay (qr-relay.js) under
+// Server for one of two sites, chosen by SITE: 'stronghold' (default) serves src/public,
+// 'rogue' serves the Integrated Strategies site from src/public/rogue at the root of its
+// own domain, plus the shared files it loads. Each site links to the other at PEER_URL
+// (optional; the link is left out without it). Then: the login relay (qr-relay.js) under
 // /api/qr/ and /api/token/, when VAULT_DIR is set, encrypted recovery-code backups
 // (vault-store.js) under /api/vault, and, when CALIBRATION_DIR is set, opt-in anonymous
 // calibration summaries (calibration-store.js, checked by calibration-validate.js) under
@@ -14,6 +17,10 @@ import { CalibrationError, createCalibrationStore } from './calibration-store.js
 import { SECRET, validatePayload } from './calibration-validate.js'
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), 'public')
+const rogueRoot = join(root, 'rogue')
+export const SITES = ['stronghold', 'rogue']
+// Files of the Stronghold site that the rogue site loads too, at the same root paths.
+const SHARED = new Set(['styles.css', 'theme.js', 'i18n.js', 'strings.js', 'platform.js', 'skland.js', 'md5.js', 'qr-code.js', 'slider.js'])
 const host = process.env.HOST || '127.0.0.1'
 const port = Number(process.env.PORT || 3001)
 
@@ -45,14 +52,48 @@ export const securityHeaders = {
     'Cache-Control': 'no-cache'
 }
 
-/** Map a URL path to a file under root, or null if it would leave root. */
-export function resolvePath(urlPath) {
+/**
+ * Map a URL path to the file a site serves, or null if there is none to serve. The
+ * Stronghold site never serves src/public/rogue; the rogue site serves its own folder
+ * and, from src/public, only the shared files.
+ */
+export function resolvePath(urlPath, site = 'stronghold') {
     let path
     try { path = decodeURIComponent(urlPath.split('?')[0]) } catch { return null }
     if (path.includes('\0')) return null
     if (path.endsWith('/')) path += 'index.html'
     const file = normalize(join(root, path))
-    return file.startsWith(root + sep) ? file : null
+    if (!file.startsWith(root + sep)) return null
+    const name = file.slice(root.length + 1)
+    if (site === 'stronghold') {
+        // Lower case: on a case-insensitive disk (a Mac in development) /Rogue/ is the same folder.
+        const lower = name.toLowerCase()
+        return lower === 'rogue' || lower.startsWith('rogue' + sep) ? null : file
+    }
+    if (site !== 'rogue') return null
+    if (SHARED.has(name)) return file
+    const own = normalize(join(rogueRoot, name))
+    return own.startsWith(rogueRoot + sep) ? own : null
+}
+
+/** PEER_URL checked: '' when unset, the normalised URL, or null when it is not usable. */
+export function peerUrl(value) {
+    if (!value) return ''
+    let url
+    try { url = new URL(value) } catch { return null }
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null
+    if (url.username || url.password) return null
+    return url.href
+}
+
+/** Fills the other site's address into a page, or drops the link when there is none. */
+export function fillPage(html, peer) {
+    if (!peer) return html.replace(/<!--peer-->[\s\S]*?<!--\/peer-->/g, '')
+    const attribute = peer.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    // A function, so `$'`, `$&` and `$$` in the address are never read as replacement patterns.
+    return html.replaceAll('__PEER_URL__', () => attribute).replace(/<!--\/?peer-->/g, '')
 }
 
 const MAX_BODY = 2048
@@ -118,7 +159,15 @@ const hasExactly = (object, keys) => Object.keys(object).length === keys.length 
  * createCalibrationStore, or null when this server keeps no calibration data (every
  * /api/calibration call then answers 503).
  */
-export function createAppServer({ relay = createQrRelay(), vaults = null, calibration = null, now = Date.now } = {}) {
+export function createAppServer({ relay = createQrRelay(), vaults = null, calibration = null, now = Date.now, site = 'stronghold', peer = '' } = {}) {
+    if (!SITES.includes(site)) throw new Error(`unknown site ${site}`)
+    peer = peerUrl(peer)
+    if (peer === null) throw new Error('PEER_URL must be an https URL (http only for localhost)')
+    // Backups and calibration belong to the Stronghold site only.
+    if (site !== 'stronghold') {
+        vaults = null
+        calibration = null
+    }
     const limits = {
         start: [createLimiter({ limit: 6, windowMs: MINUTE, now }), createLimiter({ limit: 60, windowMs: MINUTE, now })],
         check: [createLimiter({ limit: 90, windowMs: MINUTE, now }), createLimiter({ limit: 1200, windowMs: MINUTE, now })],
@@ -304,14 +353,15 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, calibr
             res.writeHead(405, { Allow: 'GET, HEAD', ...securityHeaders }).end()
             return
         }
-        const file = resolvePath(req.url || '/')
+        const file = resolvePath(req.url || '/', site)
         const type = file && types[extname(file)]
         if (!type) {
             res.writeHead(404, securityHeaders).end()
             return
         }
         try {
-            const body = await readFile(file)
+            let body = await readFile(file)
+            if (extname(file) === '.html') body = Buffer.from(fillPage(body.toString('utf8'), peer))
             res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, ...securityHeaders })
             res.end(req.method === 'HEAD' ? undefined : body)
         } catch {
@@ -328,20 +378,24 @@ export function createAppServer({ relay = createQrRelay(), vaults = null, calibr
 export const server = createAppServer()
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    const site = process.env.SITE || 'stronghold'
+    if (!SITES.includes(site)) throw new Error(`SITE must be one of ${SITES.join(', ')}`)
+    const peer = peerUrl(process.env.PEER_URL)
+    if (peer === null) throw new Error('PEER_URL must be an https URL (http only for localhost)')
     let vaults = null
-    if (process.env.VAULT_DIR) {
+    if (process.env.VAULT_DIR && site === 'stronghold') {
         vaults = await createVaultStore({ dir: process.env.VAULT_DIR })
         const sweep = () => vaults.sweep().catch(() => {})
         void sweep()
         setInterval(sweep, 6 * 60 * MINUTE).unref()
     }
     let calibration = null
-    if (process.env.CALIBRATION_DIR) {
+    if (process.env.CALIBRATION_DIR && site === 'stronghold') {
         calibration = await createCalibrationStore({ dir: process.env.CALIBRATION_DIR })
         const sweep = () => calibration.sweep().catch(() => {})
         void sweep()
         setInterval(sweep, 6 * 60 * MINUTE).unref()
     }
-    createAppServer({ vaults, calibration }).listen(port, host, () =>
-        console.log(`listening on http://${host}:${port}${vaults ? ', backups on' : ''}${calibration ? ', calibration on' : ''}`))
+    createAppServer({ vaults, calibration, site, peer }).listen(port, host, () =>
+        console.log(`${site} site listening on http://${host}:${port}${vaults ? ', backups on' : ''}${calibration ? ', calibration on' : ''}`))
 }

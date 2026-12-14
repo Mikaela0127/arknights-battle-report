@@ -28,6 +28,8 @@
         "VAULT_DIR=/data/vaults",
         "-e",
         "CALIBRATION_DIR=/data/calibration",
+        "-e",
+        "PEER_URL=http://localhost:3003/",
         "-v",
         "battle-report-dev-data:/data",
         "-p",
@@ -35,6 +37,25 @@
         "arknights-battle-report:dev"
       ],
       "port": 3001
+    },
+    {
+      "name": "rogue-dev",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": [
+        "run",
+        "--rm",
+        "--name",
+        "rogue-dev",
+        "--read-only",
+        "-e",
+        "SITE=rogue",
+        "-e",
+        "PEER_URL=http://localhost:3001/",
+        "-p",
+        "127.0.0.1:3003:3001",
+        "arknights-battle-report:dev"
+      ],
+      "port": 3003
     }
   ]
 }

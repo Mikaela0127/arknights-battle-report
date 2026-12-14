@@ -10,3 +10,10 @@ report.example.com {
 	header X-Robots-Tag "noindex, nofollow"
 	reverse_proxy 127.0.0.1:3001
 }
+
+# The Integrated Strategies site (the rogue-report service in compose.yml).
+rogue.example.com {
+	header Strict-Transport-Security "max-age=31536000"
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy 127.0.0.1:3002
+}

@@ -31,6 +31,8 @@ browser (Web Crypto HMAC + own MD5 in `src/public/md5.js`). `src/server.js` serv
 or logs) under `/api/qr/` and `/api/token/`, and opt-in recovery-code backups
 (`src/vault-store.js`, ciphertext only, encrypted in `src/public/vault.js`) under
 `/api/vault` when `VAULT_DIR` is set. Matches are kept in the browser's IndexedDB.
+With `SITE=rogue` the same server runs the Integrated Strategies site from
+`src/public/rogue/` instead (its own domain; `PEER_URL` links the two sites).
 Node 22+ for the server and `node --test`. Runs in Docker.
 
 - `src/public/`: page (`index.html`, `app.js`), Skland client (`skland.js`), backup
@@ -72,6 +74,9 @@ docker build -t stronghold-local:63c38bf refs/stronghold-upstream.nosync/arknigh
 docker build -t arknights-battle-report:dev src
 docker run --rm --name battle-report-dev -p 127.0.0.1:3001:3001 arknights-battle-report:dev
 docker stop battle-report-dev
+# The Integrated Strategies site: same image with SITE=rogue on 127.0.0.1:3003 (preview `rogue-dev`)
+docker run --rm --name rogue-dev --read-only -e SITE=rogue -e PEER_URL=http://localhost:3001/ -p 127.0.0.1:3003:3001 arknights-battle-report:dev
+docker stop rogue-dev
 ```
 
 ## Watch out for
