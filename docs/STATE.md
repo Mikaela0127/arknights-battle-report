@@ -22,10 +22,10 @@
 
 ## Next step
 - 集成戰略 v1: finish on its branch (`docs/rogue-report.md` there), then owner review and merge.
-- Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8).
+- At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
 
 ## Known broken / left alone
-- Anchors calibrated on one player only; recheck when more data exists.
+- Anchors: early blend from 4 uploads (k = 10); Activity anchors still from one player.
 - Images unseen with real metadata (hosts: bbs/web.hycdn.cn); ja alliance terms unverified.
 - No grid month labels; B服 untested; `grid.*` strings await text review; backup blobs unpadded.
 

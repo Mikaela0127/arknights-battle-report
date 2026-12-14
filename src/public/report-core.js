@@ -15,16 +15,18 @@ const DIFFICULTY_INDEX = { TRAINING: 0, FUNNY: 1, NORMAL: 2, HARD: 3, ABYSS: 4 }
  * Fixed scales: [measure, score] anchors, piecewise linear, clamped to 0–100; changing
  * them changes every score. Calibrated 2026-12-12 on one player's 100 matches (54 solo,
  * 46 team; 46 终极, 53 极速): the player's median lands near the middle of each scale.
+ * Tempo, Synergy and Build blended 2026-12-14 with 4 anonymous uploads (early rule, k = 10:
+ * each scale moved 4/14 of the way to the cohort median; `src/calibration-anchors.js`).
  */
 export const ANCHORS = {
-    tempo: [[400, 0], [300, 25], [220, 55], [160, 80], [110, 100]], // seconds per round outside 极速 (~200)
+    tempo: [[394, 0], [294, 25], [214, 55], [154, 80], [104, 100]], // seconds per round outside 极速
     // Synergy and Build leave out 极速: its 9-round runs end before alliances stack and
     // squads merge, so mixing it in would measure how often one plays 极速 (calibration v3:
     // 52 of 64 clears were 极速). Medians below are the user's 终极 matches.
     // Sum of alliance tiers per match (`synergyPoints`); calibration v5: median 6, p25 5,
     // p75 8, max 10 outside 极速 (47 matches); squads explained 96% of people-count tiers.
-    synergy: [[0, 0], [3, 25], [6, 55], [9, 85], [12, 100]],
-    build: [[0.1, 0], [0.2, 30], [0.29, 55], [0.38, 80], [0.48, 100]], // squad quality 0–1 outside 极速 (v5: median 0.29, p90 0.42)
+    synergy: [[0.3, 0], [3.3, 25], [6.3, 55], [9.3, 85], [12.3, 100]],
+    build: [[0.12, 0], [0.22, 30], [0.31, 55], [0.4, 80], [0.5, 100]], // squad quality 0–1 outside 极速
     activityPerDay: [[1, 0], [3, 35], [6, 65], [10, 90], [15, 100]] // matches per active day (median 5)
 }
 export const GRADES = [['S', 75], ['A', 60], ['B', 45], ['C', -Infinity]]
