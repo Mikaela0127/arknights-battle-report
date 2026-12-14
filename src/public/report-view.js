@@ -3,11 +3,14 @@
 // few sizes known only at run time are set through the CSSOM.
 import { attachSlider } from './slider.js'
 import {
-    AXES, LEAD_ORDER, RANGES, allianceTier, calibration, dayGrid, grade, highlights, mostUsed, pick, playStyle, radar, rated, readMatch, seedOf,
+    AXES, LEAD_ORDER, RANGES, allianceStyle, allianceTier, calibration, dayGrid, grade, highlights, mostUsed, pick, playStyle, radar, rated, readMatch, seedOf,
     selectRange, shade, summary, weekDays
 } from './report-core.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
+const STYLE_TABS = ['overall', 'alliance']
+// The play-style tab shown, kept across re-renders (a new range keeps the tab).
+let styleTab = 'overall'
 
 function el(tag, className, ...children) {
     const node = document.createElement(tag)
@@ -68,31 +71,49 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
     // latest match picks one, so a page and its share image agree until the data changes.
     // The reword button steps every pick to the next synonym.
     const style = playStyle(matches, figures.axes)
+    const ally = allianceStyle(matches, figures.axes, { allianceKind: names.allianceKind ?? new Map(), charBonds: names.charBonds ?? new Map() })
     const seed = seedOf([[...new Set(matches.map(match => match.uid))].sort().join(','), range, style.n, matches.at(-1)?.end ?? 0].join('|'))
-    const nationName = style.nation ? t(`style.nation.${style.nation}`) : null
-    const describe = offset => {
-        const choose = (key, slot, params = {}) => pick(t(key, params).split('|').map(text => text.trim()).filter(Boolean), seed, slot, offset)
+    const nationName = ally.nation ? t(`style.nation.${ally.nation}`) : null
+    const chooser = offset => (key, slot, params = {}) => pick(t(key, params).split('|').map(text => text.trim()).filter(Boolean), seed, slot, offset)
+    // Overall: challenge, tenacity, tempo, strategy, co-op and doctrine; alliances live on
+    // their own tab (docs/alliance-style.md).
+    const describeOverall = offset => {
+        const choose = chooser(offset)
         if (style.n < 3) return { title: choose('style.onboarding', 'title'), lines: [choose('style.line.onboarding', 'line')] }
         const lead = style.lead ? style.dims[style.lead].tier : null
         const core = choose(style.doctrine ? `style.core.${style.doctrine}` : 'style.core.none', 'core')
-        const noun = style.qu && nationName ? t('style.quNation', { nation: nationName })
-            : style.qu ? choose('style.qu', 'noun')
-                : nationName ? t(`style.landslide.${style.nation}`)
-                    : style.coop ? t('style.noun', { prefix: choose(`style.prefix.${style.coop}`, 'prefix'), noun: core }) : core
+        const noun = style.qu ? choose('style.qu', 'noun')
+            : style.coop ? t('style.noun', { prefix: choose(`style.prefix.${style.coop}`, 'prefix'), noun: core }) : core
         const title = lead ? t('style.name', { modifier: choose(`style.mod.${style.lead}.${lead}`, 'mod'), noun }) : noun
         // The leading dimension first, so the share image (four lines) keeps it.
         const order = style.lead ? [style.lead, ...LEAD_ORDER.filter(key => key !== style.lead)] : LEAD_ORDER
         const lines = [
             style.qu ? choose('style.line.qu', 'qu', { rate: percent.format(figures.axes.win.value) }) : null,
-            nationName ? choose('style.line.landslide', 'landslide', { nation: nationName }) : null,
             ...order.map(key => (style.dims[key] ? choose(`style.line.${key}.${style.dims[key].tier}`, `line.${key}`) : null)),
             style.coop ? choose(`style.line.coop.${style.coop}`, 'line.coop') : null,
             style.doctrine ? choose(`style.line.doctrine.${style.doctrine}`, 'line.doctrine') : null
         ].filter(Boolean)
         return { title, lines }
     }
+    const describeAlliance = offset => {
+        const choose = chooser(offset)
+        if (ally.n < 3 || !ally.focus) return { title: choose('ally.onboarding', 'ally.title'), lines: [choose('ally.line.onboarding', 'ally.line')] }
+        const favourite = ally.favourite ? { alliance: name(names.alliances, ally.favourite.id), share: percent.format(ally.favourite.share) } : {}
+        const noun = ally.qu && nationName ? t('style.quNation', { nation: nationName })
+            : nationName ? t(`style.landslide.${ally.nation}`)
+                : choose(`ally.noun.${ally.focus.tier}`, 'ally.noun')
+        // Depth and mix tied for the modifier: the seed (and reword) picks one.
+        const lead = ally.leads.length ? pick(ally.leads, seed, 'ally.lead', offset) : null
+        const title = lead ? t('style.name', { modifier: choose(`ally.mod.${lead}.${ally[lead].tier}`, 'ally.mod'), noun }) : noun
+        const lines = [
+            nationName ? choose('style.line.landslide', 'landslide', { nation: nationName }) : choose(`ally.line.focus.${ally.focus.tier}`, 'ally.line.focus', favourite),
+            ally.depth ? choose(`ally.line.depth.${ally.depth.tier}`, 'ally.line.depth') : null,
+            ally.mix ? choose(`ally.line.mix.${ally.mix.tier}`, 'ally.line.mix') : null
+        ].filter(Boolean)
+        return { title, lines }
+    }
     let offset = 0
-    let described = describe(offset)
+    const described = { overall: describeOverall(offset), alliance: describeAlliance(offset) }
     const stampTexts = style.n < 3 ? [] : style.stamps.map(([key, params]) => t(`style.stamp.${key}`, {
         strategy: params.strategy === undefined ? undefined : name(names.strategies, params.strategy)
     }))
@@ -104,30 +125,83 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         hour: params.hour === undefined ? undefined : hourFormat.format(new Date(2000, 0, 1, params.hour))
     }))
     const letterGrade = grade(figures.axes)
-    const titleNode = el('span', '', described.title)
-    const lineList = el('ul', 'traits', ...described.lines.map(line => el('li', '', line)))
     let shareCard = null
-    const reword = el('button', 'link-button reword', t('style.reword'))
-    reword.type = 'button'
-    reword.addEventListener('click', () => {
-        described = describe(++offset)
-        titleNode.textContent = described.title
-        lineList.replaceChildren(...described.lines.map(line => el('li', '', line)))
-        if (shareCard) Object.assign(shareCard, { typeName: described.title, traits: described.lines })
+    // The share image follows the tab; stamps and highlights belong to the overall tab.
+    const shareFields = () => ({
+        styleHeading: styleTab === 'alliance' ? t('ally.shareHeading') : t('eval.heading'),
+        typeName: described[styleTab].title,
+        traits: described[styleTab].lines,
+        stamps: styleTab === 'alliance' ? [] : stampTexts,
+        highlights: styleTab === 'alliance' ? [] : highlightLines
     })
+    const panels = {}
+    const titleNodes = {}
+    const lineLists = {}
+    const rewordAll = () => {
+        offset++
+        Object.assign(described, { overall: describeOverall(offset), alliance: describeAlliance(offset) })
+        for (const tab of STYLE_TABS) {
+            titleNodes[tab].textContent = described[tab].title
+            lineLists[tab].replaceChildren(...described[tab].lines.map(line => el('li', '', line)))
+        }
+        if (shareCard) Object.assign(shareCard, shareFields())
+    }
+    const typeName = tab => {
+        titleNodes[tab] = el('span', '', described[tab].title)
+        lineLists[tab] = el('ul', 'traits', ...described[tab].lines.map(line => el('li', '', line)))
+        const evaluated = tab === 'overall' ? style.n >= 3 : ally.n >= 3 && ally.focus
+        const reword = evaluated ? el('button', 'link-button reword', t('style.reword')) : null
+        if (reword) { reword.type = 'button'; reword.addEventListener('click', rewordAll) }
+        return el('p', 'type-name', titleNodes[tab], reword)
+    }
     const badges = [
         letterGrade && figures.enough ? el('span', 'grade', t('eval.grade', { grade: letterGrade })) : null,
         ...stampTexts.map(text => el('span', 'stamp', text))
     ].filter(Boolean)
-    const evaluation = el('div', `report-block eval${figures.enough ? '' : ' greyed'}`,
-        el('h3', '', t('eval.heading')),
-        notEnough?.cloneNode(true),
-        el('p', 'type-name', titleNode, style.n >= 3 ? reword : null),
+    panels.overall = el('div', 'style-panel',
+        typeName('overall'),
         badges.length ? el('p', 'type-badges', ...badges) : null,
-        lineList,
+        lineLists.overall,
         highlightLines.length ? el('ul', 'highlights', ...highlightLines.map(line => el('li', '', line))) : null,
         footnote(sampleText('eval.sample'), ['how.eval.dims', 'how.eval.title', 'how.eval.hq', 'how.eval.eggs', 'how.eval.grade', 'how.eval.undecided', 'how.eval.unofficial']
             .map(key => t(key)), t))
+    const topRows = (ally.n >= 3 ? ally.top : []).map(entry => el('li', '',
+        el('strong', '', name(names.alliances, entry.id)), ' ',
+        t('ally.topRow', {
+            share: percent.format(entry.share),
+            rate: entry.known >= 3 ? percent.format(entry.wins / entry.known) : '—',
+            tier: integer.format(entry.bestTier)
+        })))
+    panels.alliance = el('div', 'style-panel',
+        typeName('alliance'),
+        lineLists.alliance,
+        topRows.length ? el('div', 'ally-top', el('p', 'ally-top-heading', t('ally.top')), el('ul', '', ...topRows)) : null,
+        footnote(t('ally.sample', { n: integer.format(ally.n) }), ['how.ally.focus', 'how.ally.depth', 'how.ally.mix', 'how.ally.nation', 'how.ally.top']
+            .map(key => t(key)), t))
+    const tabSwitch = el('div', 'style-switch slider')
+    tabSwitch.setAttribute('role', 'group')
+    tabSwitch.setAttribute('aria-label', t('style.tabs'))
+    const tabButtons = STYLE_TABS.map(tab => {
+        const button = el('button', '', t(`style.tab.${tab}`))
+        button.type = 'button'
+        button.addEventListener('click', () => showTab(tab, true))
+        tabSwitch.append(button)
+        return [tab, button]
+    })
+    // Attached once the block is in the page, like the range switch.
+    let placePill = () => {}
+    const showTab = (tab, animate) => {
+        styleTab = tab
+        for (const [key, button] of tabButtons) button.setAttribute('aria-pressed', String(key === tab))
+        for (const key of STYLE_TABS) panels[key].hidden = key !== tab
+        placePill(animate)
+        if (shareCard) Object.assign(shareCard, shareFields())
+    }
+    const evaluation = el('div', `report-block eval${figures.enough ? '' : ' greyed'}`,
+        el('div', 'eval-head', el('h3', '', t('eval.heading')), tabSwitch),
+        notEnough?.cloneNode(true),
+        panels.overall, panels.alliance)
+    showTab(styleTab, false)
 
     // ----- radar -----
     const radarSample = [sampleText('radar.sample'), figures.squadSample ? t('radar.buildSample', { n: integer.format(figures.squadSample) }) : null]
@@ -213,13 +287,9 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
             title: t('app.title'),
             period: `${t(`range.${range}`)} · ${sampleText('eval.sample')}`,
             notEnough: figures.enough ? null : t('report.notEnough', { n: integer.format(figures.sample) }),
-            styleHeading: t('eval.heading'),
-            typeName: described.title,
-            stamps: stampTexts,
+            ...shareFields(),
             grade: letterGrade && figures.enough ? letterGrade : null,
             gradeLabel: t('eval.grade', { grade: '' }).trim(),
-            traits: described.lines,
-            highlights: highlightLines,
             radarHeading: t('radar.heading'),
             axes: AXES.map(axis => ({ label: t(`radar.${axis}`), score: figures.axes[axis] ? Math.round(figures.axes[axis].score) : null })),
             tiles: tileData,
@@ -241,6 +311,7 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
 
     root.replaceChildren(head, el('div', 'report-top', evaluation, radarBlock), tiles, activity, most, calibrationBlock(all, resources, t, stored))
     attachSlider(switcher, 'range')
+    placePill = attachSlider(tabSwitch, 'style')
 }
 
 /** Field names (never values) of the stored records and their alliance and squad entries. */

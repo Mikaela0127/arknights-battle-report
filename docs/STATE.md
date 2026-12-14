@@ -4,19 +4,19 @@
 - Increments 1–3 done: binding, archive, export/import, report (`docs/report-design.md`).
 - Live: backups, calibration upload, entry animation, play style v2, the locked design
   (`docs/design-system.md`, owner-approved 2026-12-14, run 49306705017).
-- 集成戰略 v1 on branch `rogue-report` (`docs/rogue-report.md`): an independent site, same
-  image with `SITE=rogue` (`src/public/rogue/`), linked both ways via `PEER_URL`. Owner
-  ran it once on a live account. Login lock fixes on both pages. Main merged in.
-  Art pass done to `docs/design-system.md`: images (theme art, portraits, icons) and its
-  own entry animation (a run map), owner-approved 2026-12-14. Not merged.
+- 集成戰略 v1 live (`docs/rogue-report.md`): an independent site, same image with
+  `SITE=rogue` (`src/public/rogue/`), linked both ways via `PEER_URL`; its own entry
+  animation, owner-approved 2026-12-14. Server setup not done yet.
+- Merged, not pushed: play style split into 總評 / 盟約 tabs (`docs/alliance-style.md`);
+  thresholds for the alliance tab are first guesses.
 
 ## Next step
-- Push to main: pre-push review converged (3 rounds). `git push origin HEAD:main`
-  (fast-forward; deploys), watch the release run, then the server steps below.
+- Push main (play style 總評 / 盟約 tabs, `docs/alliance-style.md`, merged 2026-12-14);
+  the push deploys. 集成戰略 v1 is already live (b843fe4, run 49312966301).
 - Real-schema check in preview `rogue-dev`: log in, Update, compare "Fields received" with `docs/rogue-report.md`.
 - Two-draft text review of `src/public/rogue/rogue-strings.js` and `site.rogue`.
-- Server, only after the new image is live: `rogue-report` service + PEER_URL in the server's
-  compose.override.yml, a Caddy site in the shared Caddyfile; DNS for the rogue domain.
+- Server: `rogue-report` service + PEER_URL in the server's compose.override.yml, a Caddy site
+  in the shared Caddyfile; DNS for the rogue domain (waits for the owner's approval).
 - At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
 
 ## Known broken / left alone
@@ -32,7 +32,7 @@
   review it as high-risk. Owner: confirm the rogue domain (the one given resolves elsewhere).
 
 ## Last verified
-- 2026-12-14 (branch, with the round-1 fixes): `(cd src && npm test)` 169/169. Then `docker build -t
+- 2026-12-14 (main after the alliance-tab merge): `(cd src && npm test)` 170/170. Earlier, rogue branch: `docker build -t
   arknights-battle-report:dev src` + previews `battle-report-dev` and `rogue-dev`, stubbed
   Skland: bind, update, unbind mid-task, failed QR, four languages, dark, 375 px, links;
   art pass: intro light/dark/375 px, Enter/Space skip, synthetic runs, image fallbacks.
