@@ -86,9 +86,9 @@
         // A key that skips must not also press the focused control: after a theme switch
         // focus is still on the theme button, and Enter or Space would switch back.
         const skipByKey = event => {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault()
-                // Space presses a button on keyup.
+            if (event.key === 'Enter' || event.key === ' ') event.preventDefault()
+            // Space presses a button on keyup.
+            if (event.key === ' ' && !event.repeat) {
                 addEventListener('keyup', up => { if (up.key === ' ') up.preventDefault() }, { once: true, capture: true })
             }
             leave()

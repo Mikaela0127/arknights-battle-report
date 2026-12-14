@@ -35,6 +35,21 @@
         "arknights-battle-report:dev"
       ],
       "port": 3001
+    },
+    {
+      "name": "design-dev",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": [
+        "run",
+        "--rm",
+        "--name",
+        "design-dev",
+        "--read-only",
+        "-p",
+        "127.0.0.1:3002:3001",
+        "arknights-battle-report:design"
+      ],
+      "port": 3002
     }
   ]
 }
