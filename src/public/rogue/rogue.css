@@ -7,7 +7,18 @@
 .topic-switch > button { padding: 5px 12px; display: inline-flex; align-items: baseline; gap: 6px; }
 .topic-switch > button.empty { color: color-mix(in srgb, var(--muted) 75%, transparent); }
 .topic-count { font-size: 0.72rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.topic-head { display: grid; gap: 8px; }
+.topic-head .topic-title { margin: 0; }
+/* Theme art from Skland (topics[].pic): a wide banner, cropped, never stretched. */
+.topic-art {
+    display: block; width: 100%; aspect-ratio: 4 / 1; max-height: 160px; object-fit: cover;
+    border-radius: var(--panel-radius); border: 1px solid var(--line); background: var(--code);
+}
 .topic-title { font-size: 1.1rem; }
+.topic-title::before {
+    content: ""; display: inline-block; width: 4px; height: 0.95em; margin-right: 10px; vertical-align: -0.1em;
+    background: var(--accent); transform: skewX(-18deg);
+}
 .rogue-report .tiles { margin: 0; }
 .rogue-report .most { margin: 0; }
 .rogue-career > summary { cursor: pointer; }
@@ -19,19 +30,96 @@
 .career-row dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .career-key { font-size: 0.72rem; color: var(--muted); overflow-wrap: anywhere; }
 .rogue-runs h3 { margin: 0 0 4px; }
+.rogue-runs h3::before {
+    content: ""; display: inline-block; width: 3px; height: 0.85em; margin-right: 8px; vertical-align: -0.1em;
+    background: var(--accent); transform: skewX(-18deg);
+}
+.most-fallback { display: grid; place-items: center; font-size: 0.72rem; color: var(--muted); border: 1px solid var(--line); box-sizing: border-box; }
 .run-score { display: flex; align-items: baseline; gap: 6px; }
 .run-score .rounds-number { font-size: 1.8rem; }
-.run-squad { font-size: 0.9rem; }
-.run-star { font-size: 0.8rem; padding: 0 6px; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.run-squad { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.squad-icon { width: 32px; height: 32px; border-radius: var(--icon-radius); object-fit: cover; background: var(--code); flex: none; }
+.run-star { font-size: 0.8rem; padding: 0 8px; border: 1px solid currentColor; border-radius: var(--pill-radius); }
 /* Skland's sentence about the run: the plain pieces muted, the highlighted ones in the text colour. */
 .run-summary { margin: 0; color: var(--muted); line-height: 1.6; }
 .run-summary strong { color: var(--text); font-weight: 600; }
 .run-counts { margin: 0; }
-.op-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.op-chip { display: inline-flex; align-items: baseline; gap: 4px; font-size: 0.8rem; padding: 1px 8px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--card); }
-.op-chip.top { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
-.op-elite { font-size: 0.68rem; font-weight: 700; color: var(--muted); }
+/* Operator tiles reuse the 衛戍 .match-squad/.op look; six-star operators get the accent edge. */
+.rogue-squad .op.six-star { border-color: var(--accent); }
+.rogue-squad.small { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; }
+.rogue-squad.small .op-fallback { font-size: 0.68rem; }
+.relic-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.relic {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; padding: 2px 8px;
+    border-radius: var(--pill-radius); border: 1px solid var(--line); background: var(--card);
+}
+.relic:has(.relic-icon) { padding-left: 3px; }
+.relic-icon { width: 20px; height: 20px; object-fit: contain; flex: none; }
 .run-details > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; width: fit-content; }
 .run-detail h4 { margin: 8px 0 2px; font-size: 0.85rem; }
 .run-detail > p { margin: 0; font-size: 0.85rem; }
 .rogue-foot { justify-content: space-between; margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* ---------- entry animation (rogue/intro.js) ----------
+   The shared .intro overlay, HUD, title, progress line and leave transition come from
+   ../styles.css; this site swaps the 8×8 board for a run map whose route lights up
+   node by node to the boss. Colours come from the same --i* tokens. */
+.intro-camera.route-camera { width: calc(var(--tile) * 10); height: calc(var(--tile) * 6);
+    transform: translateY(-6vmin) rotateX(78deg) rotateZ(-22deg) scale(0.5); }
+.intro.run .intro-camera.route-camera { transform: translateY(-6vmin) rotateX(54deg) rotateZ(-12deg) scale(1); }
+.intro.leave .intro-camera.route-camera {
+    opacity: 0; transform: translateY(-6vmin) rotateX(54deg) rotateZ(12deg) scale(2.2);
+    transition: transform 0.75s cubic-bezier(0.6, 0, 0.4, 1), opacity 0.45s ease 0.2s;
+}
+.route-map {
+    position: absolute; inset: 0; transform-style: preserve-3d; opacity: 0;
+    background:
+        linear-gradient(var(--il) 1px, transparent 1px) 0 0 / var(--tile) var(--tile),
+        linear-gradient(90deg, var(--il) 1px, transparent 1px) 0 0 / var(--tile) var(--tile),
+        rgb(var(--face-rgb) / 0.03);
+    outline: 1px solid rgb(var(--ia-rgb) / 0.25); outline-offset: calc(var(--tile) * 0.18);
+    transition: opacity 0.5s ease 0.1s;
+}
+.intro.run .route-map { opacity: 1; }
+/* Paths between nodes: dashed and faint, the route solid and glowing, drawn in order. */
+.route-link {
+    position: absolute; left: calc(var(--x) * var(--tile)); top: calc(var(--y) * var(--tile));
+    width: calc(var(--len) * var(--tile)); height: 2px; margin-top: -1px; transform-origin: 0 50%;
+    background: repeating-linear-gradient(90deg, rgb(var(--ia-rgb) / 0.4) 0 6px, transparent 6px 11px);
+    transform: translateZ(1px) rotate(var(--ang)) scaleX(0);
+    transition: transform 0.5s cubic-bezier(0.5, 0, 0.3, 1) var(--d, 0ms);
+}
+.route-link.lit {
+    height: 3px; margin-top: -1.5px; background: var(--ia); box-shadow: 0 0 12px var(--ia-glow);
+    transform: translateZ(4px) rotate(var(--ang)) scaleX(0); transition-duration: 0.26s; transition-timing-function: linear;
+}
+.intro.run .route-link { transform: translateZ(1px) rotate(var(--ang)) scaleX(1); }
+.intro.run .route-link.lit { transform: translateZ(4px) rotate(var(--ang)) scaleX(1); }
+/* Nodes: diamonds that drop into place; the route's nodes rise last as glowing pillars. */
+.route-node {
+    --s: calc(var(--tile) * 0.62); --h: 3px;
+    position: absolute; left: calc(var(--x) * var(--tile)); top: calc(var(--y) * var(--tile));
+    width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+    border: 1.5px solid rgb(var(--ia-rgb) / 0.55); background: rgb(var(--face-rgb) / 0.07); opacity: 0;
+    transform: translateZ(-160px) rotate(45deg);
+    transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) var(--d, 0ms), opacity 0.35s ease var(--d, 0ms);
+}
+.route-node.lit { --h: 16px; background: var(--ia); border-color: var(--ia); box-shadow: 0 0 20px var(--ia-glow); }
+.route-node.start { --s: calc(var(--tile) * 0.78); }
+.route-node.boss { --s: calc(var(--tile) * 1.05); --h: 26px; border-width: 2px; }
+.intro.run .route-node { opacity: 1; transform: translateZ(var(--h)) rotate(45deg); }
+/* A scan band sweeps the map once the route is drawn (keyframes in ../styles.css). */
+.route-map::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 28%; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgb(var(--ia-rgb) / 0.35), transparent);
+    transform: translateZ(3px);
+}
+.intro.run .route-map::after { animation: intro-scan 1.2s ease-in-out 1.9s both; }
+/* The gyroscope rings hover over the boss node, smaller than on the 衛戍 board. */
+.route-camera .intro-core { left: calc(var(--tile) * 9.2); top: calc(var(--tile) * 3); }
+.route-camera .intro-core i:nth-child(1) { --r: calc(var(--tile) * 1.25); }
+.route-camera .intro-core i:nth-child(2) { --r: calc(var(--tile) * 0.9); }
+.route-camera .intro-core i:nth-child(3) { --r: calc(var(--tile) * 0.42); }
+.intro.run .route-camera .intro-core i:nth-child(1) { animation-delay: 1.75s, 1.75s; }
+.intro.run .route-camera .intro-core i:nth-child(2) { animation-delay: 1.85s, 1.85s; }
+.intro.run .route-camera .intro-core i:nth-child(3) { animation-delay: 1.95s, 1.95s; }

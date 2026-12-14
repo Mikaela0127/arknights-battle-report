@@ -8,9 +8,28 @@
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/rogue.css">
     <script src="/theme.js"></script>
+    <script src="/intro.js"></script>
     <script type="module" src="/app.js"></script>
 </head>
 <body>
+<div id="intro" class="intro" aria-hidden="true">
+    <div class="intro-stage">
+        <div class="intro-camera route-camera">
+            <div class="route-map"></div>
+            <div class="intro-core"><i></i><i></i><i></i></div>
+        </div>
+    </div>
+    <div class="intro-hud">
+        <span class="intro-corner tl"></span><span class="intro-corner tr"></span>
+        <span class="intro-corner bl"></span><span class="intro-corner br"></span>
+        <div class="intro-title">
+            <span class="intro-code">IS&nbsp;//&nbsp;02&ensp;&middot;&ensp;ROUTE</span>
+            <div class="intro-name" data-i18n="app.title"></div>
+            <span class="intro-rule"></span>
+        </div>
+        <span class="intro-progress"></span>
+    </div>
+</div>
 <header class="top">
     <div class="top-left">
         <h1 class="brand" data-i18n="app.title"></h1>

@@ -81,6 +81,8 @@ function toggleTheme() {
     document.documentElement.dataset.theme = theme
     storage.set(THEME_KEY, theme)
     renderTheme()
+    // The entry animation doubles as the transition between themes (intro.js).
+    document.dispatchEvent(new Event('abr:replay-intro'))
 }
 
 function setLanguage(code) {

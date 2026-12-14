@@ -104,6 +104,9 @@ Allowed and drawn only from theme tokens:
 - the 3D entry animation: once per tab on load, and again as the transition after every
   theme switch (owner, 2026-12-14). Any key or press skips it; reduced motion turns it
   off.
+  The Integrated Strategies site plays its own variant with the same overlay, HUD, timing
+  and rules: a run map whose route lights up to the boss in place of the 8×8 board
+  (built at the owner's request, 2026-12-14; awaiting the owner's approval of the look).
 
 Trim decorates surfaces; it never changes their shape or translucency.
 

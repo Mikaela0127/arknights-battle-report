@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    BOOTSTRAP_TOPIC, byNewest, careerFigures, collectRogue, fielded, flag, idOf, itemNames, mergeRun, newerTopicInfo, num,
-    parseTopics, plainText, readRun, richText, rogueFields, runTopicHint, runsFromResponse, toStoredRun, topicInfoFrom, topicOrder,
+    BOOTSTRAP_TOPIC, byNewest, careerFigures, collectRogue, fielded, flag, idOf, imageUrl, itemNames, itemPictures, mergeRun, newerTopicInfo, num,
+    parseTopics, pictureOf, plainText, readRun, richText, rogueFields, runTopicHint, runsFromResponse, toStoredRun, topicInfoFrom, topicOrder,
     topicStats, tsMs, validTopicId
 } from '../public/rogue/core.js'
 
@@ -121,7 +121,7 @@ test('reading a run: display fields, unknown stays null', () => {
     assert.equal(run.grade, 12)
     assert.equal(run.score, 820)
     assert.equal(run.seconds, 3600)
-    assert.deepEqual(run.band, { id: 'rogue_4_band_3', name: '突击战术分队' })
+    assert.deepEqual(run.band, { id: 'rogue_4_band_3', name: '突击战术分队', image: '' })
     assert.deepEqual(run.troop.map(item => [item.id, item.elite]), [['char_1', 2], ['char_2', 1]])
     assert.deepEqual(run.relicIds, ['rogue_4_relic_1'])
     assert.equal(run.counts.boss, 2)
@@ -221,7 +221,7 @@ test('item names skip entries without a name', () => {
 test('theme order: the latest list first, then themes known only from runs', () => {
     const infos = [topicInfoFrom('1', 'rogue_4', answer([]), 2), topicInfoFrom('1', 'rogue_3', { topics: [{ id: 'rogue_3', name: '旧名' }] }, 1)]
     const order = topicOrder(infos, [{ topicId: 'rogue_9' }, { topicId: 'bad id' }])
-    assert.deepEqual(order, [{ id: 'rogue_3', name: '萨米' }, { id: 'rogue_4', name: '萨卡兹' }, { id: 'rogue_9', name: 'rogue_9' }])
+    assert.deepEqual(order.map(({ id, name }) => ({ id, name })), [{ id: 'rogue_3', name: '萨米' }, { id: 'rogue_4', name: '萨卡兹' }, { id: 'rogue_9', name: 'rogue_9' }])
     assert.deepEqual(topicOrder([], []), [])
 })
 
@@ -283,4 +283,40 @@ test('collect: stops quietly when the account is unbound meanwhile', async () =>
     const result = await collectRogue(client, '1', { firstTopic: 'rogue_4', stillCurrent: () => bound, pause: async () => { bound = false } })
     assert.equal(result, null)
     assert.deepEqual(client.calls, ['userId', 'rogue_4'])
+})
+
+test('pictures: only https on Hypergryph hosts, from the first image field present', () => {
+    assert.equal(imageUrl('https://web.hycdn.cn/a/b.png'), 'https://web.hycdn.cn/a/b.png')
+    assert.equal(imageUrl('https://bbs.hycdn.cn/x.png?v=1'), 'https://bbs.hycdn.cn/x.png?v=1')
+    for (const bad of ['http://web.hycdn.cn/a.png', 'https://web.hycdn.cn:8443/a.png', 'https://evil.com/hycdn.cn.png',
+        'https://hycdn.cn.evil.com/a.png', 'https://u:p@web.hycdn.cn/a.png', 'javascript:alert(1)', 'data:image/png;base64,AA', '', null, 5]) {
+        assert.equal(imageUrl(bad), '', String(bad))
+    }
+    assert.equal(pictureOf({ pic: 'https://evil.com/a.png', iconUrl: 'https://web.hycdn.cn/i.png' }), 'https://web.hycdn.cn/i.png')
+    assert.equal(pictureOf({ avatarUrl: 'https://web.hycdn.cn/a.png', pic: 'https://web.hycdn.cn/p.png' }), 'https://web.hycdn.cn/a.png')
+    assert.equal(pictureOf({ name: 'x' }), '')
+    assert.equal(pictureOf(null), '')
+})
+
+test('pictures reach themes, squads, operators and collectibles', () => {
+    const art = 'https://web.hycdn.cn/rogue/4.png'
+    const topics = parseTopics({ topics: [{ id: 'rogue_4', name: '萨卡兹', pic: art }, { id: 'rogue_3', name: '萨米', pic: 'http://web.hycdn.cn/3.png' }] })
+    assert.deepEqual(topics.map(topic => topic.pic), [art, ''])
+    const info = topicInfoFrom('1', 'rogue_4', { topics: [{ id: 'rogue_4', name: '萨卡兹', pic: art }] }, 1)
+    assert.equal(topicOrder([info], [])[0].pic, art)
+    // A picture stored before the host check is checked again when shown.
+    assert.equal(topicOrder([{ ...info, topics: [{ id: 'rogue_4', name: '萨卡兹', pic: 'https://evil.com/a.png' }], topic: { id: 'rogue_4', name: '萨卡兹', pic: '' } }], [])[0].pic, '')
+    const face = 'https://web.hycdn.cn/char_1.png'
+    const run = readRun(toStoredRun('1', 'rogue_4', record('r1', {
+        band: { id: 'rogue_4_band_3', name: '突击战术分队', pic: 'https://web.hycdn.cn/band.png' },
+        troopChars: [op('char_1', '甲', { avatarUrl: face }), op('char_2', '乙', { avatarUrl: 'https://evil.com/b.png' })]
+    }), 1, false))
+    assert.equal(run.band.image, 'https://web.hycdn.cn/band.png')
+    assert.deepEqual(run.troop.map(item => item.image), [face, ''])
+    const stats = topicStats([run])
+    assert.equal(stats.operators.find(item => item.id === 'char_1').image, face)
+    assert.equal(stats.squads[0].image, 'https://web.hycdn.cn/band.png')
+    const pictures = itemPictures({ a: { name: 'A', iconUrl: 'https://web.hycdn.cn/a.png' }, b: { name: 'B' }, c: { pic: 'ftp://web.hycdn.cn/c.png' } })
+    assert.deepEqual([...pictures], [['a', 'https://web.hycdn.cn/a.png']])
+    assert.equal(itemPictures(null).size, 0)
 })

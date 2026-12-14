@@ -2,7 +2,7 @@
 // no style attributes in markup (the CSP allows none): presentation comes from classes
 // in ../styles.css and rogue.css. Text from Skland goes in through text nodes only.
 import { attachSlider } from '../slider.js'
-import { byNewest, careerFigures, fielded, itemNames, plainText, readRun, rogueFields, topicOrder, topicStats } from './core.js'
+import { byNewest, careerFigures, fielded, itemNames, itemPictures, plainText, readRun, rogueFields, topicOrder, topicStats } from './core.js'
 
 function el(tag, className, ...children) {
     const node = document.createElement(tag)
@@ -10,6 +10,26 @@ function el(tag, className, ...children) {
     node.append(...children.filter(child => child !== null && child !== undefined && child !== false))
     return node
 }
+
+/**
+ * An image from an allowed URL (core.js imageUrl), or `fallback` when there is none or
+ * it fails to load. Everything is set before `src`, so the request is lazy and sends no
+ * referrer whatever the document says.
+ */
+function picture(url, className, alt = '', fallback = null) {
+    if (!url) return fallback
+    const image = document.createElement('img')
+    image.className = className
+    image.alt = alt
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    image.referrerPolicy = 'no-referrer'
+    image.addEventListener('error', () => (fallback ? image.replaceWith(fallback) : image.remove()), { once: true })
+    image.src = url
+    return image
+}
+
+const initials = name => Array.from(name).slice(0, 2).join('')
 
 // Career fields with a confirmed meaning get a label; every other field shows its raw name.
 const CAREER_LABELS = new Set(['game', 'node'])
@@ -52,7 +72,8 @@ export function renderRogueReport(root, { stored, infos, topicId, limit, t, lang
     const topicRuns = runs.filter(run => run.topicId === shown).sort(byNewest)
     const topicStored = stored.filter(run => run.topicId === shown)
     const info = infos.find(item => item.topicId === shown) ?? null
-    const parts = [switcher, el('h3', 'topic-title', topic.name)]
+    const banner = picture(topic.pic, 'topic-art')
+    const parts = [switcher, el('div', 'topic-head' + (banner ? ' has-art' : ''), banner, el('h3', 'topic-title', topic.name))]
 
     if (!topicRuns.length) parts.push(el('p', 'note', t('rogue.topicEmpty')))
     else {
@@ -109,7 +130,8 @@ function tiles(stats, { t, integer, decimal, percent }) {
 function lists(stats, { t, integer, percent }) {
     const column = (heading, items, line, detail, empty, note = null) => el('div', 'most-column', el('h4', '', heading),
         items.length
-            ? el('ol', '', ...items.map(item => el('li', '', el('span', 'most-text', el('span', 'most-name', line(item)), el('span', 'note', detail(item))))))
+            ? el('ol', '', ...items.map(item => el('li', '', item.image !== undefined ? picture(item.image, 'most-icon', '', el('span', 'most-icon most-fallback', initials(line(item)))) : null,
+                el('span', 'most-text', el('span', 'most-name', line(item)), el('span', 'note', detail(item))))))
             : el('p', 'note', empty),
         note ? el('p', 'note', note) : null)
     const runsText = item => t('rogue.runs', { n: integer.format(item.n) })
@@ -146,17 +168,20 @@ function careerBlock(info, { t, integer }) {
     return block
 }
 
-function operatorChips(ops, t) {
+/** Operators as portrait tiles, as on the 衛戍 match cards: elite top left, level bottom right. */
+function operatorTiles(ops, t, small = false) {
     if (!ops?.length) return el('p', 'note', t('rogue.noOps'))
-    return el('div', 'op-chips', ...ops.map(op => {
-        const chip = el('span', `op-chip${op.rarity !== null && op.rarity >= 5 ? ' top' : ''}`, op.name,
-            op.elite ? el('span', 'op-elite', `E${op.elite}`) : null)
-        chip.title = [op.name, op.level !== null ? `Lv.${op.level}` : null].filter(Boolean).join(' · ')
-        return chip
+    return el('div', 'match-squad rogue-squad' + (small ? ' small' : ''), ...ops.map(op => {
+        const tile = el('div', 'op' + (op.rarity !== null && op.rarity >= 5 ? ' six-star' : ''),
+            picture(op.image, 'op-avatar', op.name, el('span', 'op-fallback', initials(op.name))),
+            op.elite ? el('span', 'op-tier', `E${op.elite}`) : null,
+            op.level !== null ? el('span', 'op-equips', String(op.level)) : null)
+        tile.title = [op.name, op.elite !== null ? `E${op.elite}` : null, op.level !== null ? `Lv.${op.level}` : null].filter(Boolean).join(' · ')
+        return tile
     }))
 }
 
-function runCard(run, relicNames, { t, language, integer }) {
+function runCard(run, relics, { t, language, integer }) {
     const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
     const result = run.success === null ? 'unknown' : run.success ? 'win' : 'loss'
     const band = el('div', 'match-band',
@@ -169,7 +194,7 @@ function runCard(run, relicNames, { t, language, integer }) {
     const side = el('div', 'match-side',
         el('div', 'run-score', el('span', 'rounds-number', run.score === null ? '—' : integer.format(run.score)), el('span', 'note', t('rogue.score'))),
         chips,
-        run.band ? el('div', 'run-squad', run.band.name) : null,
+        run.band ? el('div', 'run-squad', picture(run.band.image, 'squad-icon'), el('span', '', run.band.name)) : null,
         run.seconds !== null ? el('span', 'note', duration(run.seconds, t, integer)) : null)
     const countText = [
         ['zones', run.counts.zones], ['nodes', run.counts.nodes], ['normal', run.counts.normal], ['elite', run.counts.elite],
@@ -177,9 +202,9 @@ function runCard(run, relicNames, { t, language, integer }) {
     ].filter(([, value]) => value !== null).map(([key, value]) => t(`rogue.count.${key}`, { n: integer.format(value) }))
     const main = el('div', 'match-main',
         run.summary.length ? summaryLine(run.summary) : null,
-        operatorChips(fielded(run), t),
+        operatorTiles(fielded(run), t),
         countText.length ? el('p', 'note run-counts', countText.join(' · ')) : null,
-        runDetails(run, relicNames, t, integer))
+        runDetails(run, relics, t, integer))
     return el('article', `match-card run-card ${result}`, band, el('div', 'match-body', side, main))
 }
 
@@ -190,17 +215,22 @@ function summaryLine(parts) {
     return line
 }
 
-function runDetails(run, relicNames, t, integer) {
+function runDetails(run, relics, t, integer) {
     const section = (label, content) => el('div', 'run-detail', el('h4', '', label), content)
     const words = items => el('p', '', items.join(' · '))
+    // Collectibles as chips, with Skland's picture where its itemInfo has one.
+    const items = entries => el('div', 'relic-list', ...entries.map(({ id, count }) => {
+        const name = relics.names.get(id) ?? id
+        const chip = el('span', 'relic', picture(relics.pictures.get(id), 'relic-icon'),
+            el('span', '', count > 1 ? `${name} ×${integer.format(count)}` : name))
+        chip.title = name
+        return chip
+    }))
     const parts = [
-        run.troop && run.init ? section(t('rogue.init'), operatorChips(run.init, t)) : null,
-        run.last ? section(t('rogue.last'), operatorChips(run.last, t)) : null,
-        run.relicIds.length ? section(t('rogue.relics'), words(run.relicIds.map(id => relicNames.get(id) ?? id))) : null,
-        run.totems.length ? section(t('rogue.totems'), words(run.totems.map(item => {
-            const name = relicNames.get(item.id) ?? item.id
-            return item.count > 1 ? `${name} ×${integer.format(item.count)}` : name
-        }))) : null,
+        run.troop && run.init ? section(t('rogue.init'), operatorTiles(run.init, t, true)) : null,
+        run.last ? section(t('rogue.last'), operatorTiles(run.last, t, true)) : null,
+        run.relicIds.length ? section(t('rogue.relics'), items(run.relicIds.map(id => ({ id, count: 1 })))) : null,
+        run.totems.length ? section(t('rogue.totems'), items(run.totems)) : null,
         run.tags.length ? section(t('rogue.tags'), words(run.tags.map(tag => tag.name || tag.id))) : null,
         run.lastStage ? section(t('rogue.lastStage'), el('p', '', run.lastStage)) : null,
         run.seed ? section(t('rogue.seed'), el('p', '', el('code', '', run.seed))) : null
@@ -210,10 +240,10 @@ function runDetails(run, relicNames, t, integer) {
 }
 
 function runList(runs, info, { limit, t, language, integer, onShowAll }) {
-    const relicNames = itemNames(info?.itemInfo)
+    const relics = { names: itemNames(info?.itemInfo), pictures: itemPictures(info?.itemInfo) }
     const shown = limit ? runs.slice(0, limit) : runs
     const block = el('div', 'rogue-runs', el('h3', '', t('rogue.list')),
-        el('div', 'match-list', ...shown.map(run => runCard(run, relicNames, { t, language, integer }))))
+        el('div', 'match-list', ...shown.map(run => runCard(run, relics, { t, language, integer }))))
     if (shown.length < runs.length) {
         const more = el('button', 'secondary', t('rogue.showAll'))
         more.type = 'button'

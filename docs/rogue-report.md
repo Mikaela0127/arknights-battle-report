@@ -26,6 +26,20 @@ unchecked; see "Unverified".
 - Runs are kept in a separate IndexedDB database, `arknights-rogue` (version 2 adds a
   `roles` store; the upgrade keeps stored runs). The Stronghold Protocol database
   (`arknights-battle-report`) is not upgraded or touched.
+- Look: `docs/design-system.md` applies as on the Stronghold page (shared `styles.css`
+  tokens and trim; `rogue.css` adds only report parts, on the same tokens). Images, as
+  the Stronghold match cards have them: theme art (`topics[].pic`) as a banner over the
+  theme, squad and collectible icons, operator portraits as `.op` tiles (elite top left,
+  level bottom right, six-star edge in the accent). Each picture is read from the first
+  image field a record has (`core.js` `IMAGE_FIELDS`) and kept only if it is https on a
+  Hypergryph host, the CSP `img-src` set; otherwise, or when it fails to load, the tile
+  shows the name's first two characters.
+- Entry animation (`rogue/intro.js`, CSS at the end of `rogue.css`): the Stronghold
+  page's overlay, HUD, title and leave transition, with a run map in place of the 8×8
+  board: nodes drop in, one route lights up node by node to the boss, gyroscope rings
+  over the boss. Same rules: once per tab (`abr.rogue.intro`), again on a theme switch,
+  any key or press skips without pressing the focused control, off under reduced motion.
+  The lifecycle code is a copy of `src/public/intro.js`: fix both together.
 - Not in v1: JSON export and import, recovery-code backup, calibration upload, share
   image, play-style text. Each changes a format or a server contract and needs its own
   decision. The page says the runs are kept in this browser only.
@@ -121,7 +135,10 @@ list keeps names after the Cred is gone.
    would be stored twice.
 7. **`lastChars`** labelled "final squad", **`cntRecruitUpgrade`** labelled
    "promotions", **`tagList`** labelled "tags": meanings guessed.
-8. **Theme names** come from Skland (Simplified Chinese) in every language, like
+8. **Image fields.** Which records carry a picture, under which field, and on which
+   host. The fields panel lists the operator and squad field names; an image field
+   that is missing or on another host simply shows the fallback.
+9. **Theme names** come from Skland (Simplified Chinese) in every language, like
    operator names in the 衛戍 report.
 
 ## Copy

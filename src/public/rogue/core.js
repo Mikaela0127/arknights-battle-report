@@ -48,6 +48,32 @@ export function flag(value) {
     return null
 }
 
+/** Image hosts the page may load from (Hypergryph's CDNs, as in the CSP img-src); '' otherwise. */
+export function imageUrl(value) {
+    if (typeof value !== 'string' || !value) return ''
+    try {
+        const url = new URL(value)
+        if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password) return ''
+        return /\.(hycdn\.cn|hypergryph\.com|skland\.com)$/.test(url.hostname) ? url.href : ''
+    } catch {
+        return ''
+    }
+}
+
+// Fields that may hold a picture, most specific first. The rogue answer's image fields
+// are unverified (docs/rogue-report.md), so each record is probed for any of them.
+const IMAGE_FIELDS = ['avatarUrl', 'avatar', 'iconUrl', 'icon', 'pic', 'picUrl', 'imgUrl', 'image', 'portrait']
+
+/** The first allowed picture URL among a record's image fields; '' when none. */
+export function pictureOf(value) {
+    if (!isObject(value)) return ''
+    for (const field of IMAGE_FIELDS) {
+        const url = imageUrl(value[field])
+        if (url) return url
+    }
+    return ''
+}
+
 /** Seconds or milliseconds (number or string) → milliseconds; null when missing or invalid. */
 export function tsMs(value) {
     const parsed = num(value)
@@ -64,7 +90,7 @@ export function parseTopics(data) {
         const id = idOf(item?.id)
         if (!validTopicId(id) || seen.has(id)) continue
         seen.add(id)
-        topics.push({ id, name: text(item.name), pic: text(item.pic), selected: flag(item.isSelected) === true })
+        topics.push({ id, name: text(item.name), pic: pictureOf(item), selected: flag(item.isSelected) === true })
     }
     return topics.length > MAX_TOPICS ? topics.slice(0, MAX_TOPICS) : topics
 }
@@ -257,6 +283,7 @@ function operator(value) {
     return {
         id: id ?? name,
         name: name || id,
+        image: pictureOf(value),
         rarity: count(value.rarity),
         profession: text(value.profession),
         elite: count(value.evolvePhase),
@@ -290,7 +317,7 @@ export function readRun(stored) {
         summary: richText(raw.endingText),
         lastStage: text(raw.lastStage),
         seed: text(raw.seed),
-        band: bandId || bandName ? { id: bandId ?? bandName, name: bandName || bandId } : null,
+        band: bandId || bandName ? { id: bandId ?? bandName, name: bandName || bandId, image: pictureOf(raw.band) } : null,
         tags: list(raw.tagList).filter(isObject).map(tag => ({ id: idOf(tag.id) ?? '', name: text(tag.name) })).filter(tag => tag.id || tag.name),
         totems: list(raw.totemList).filter(isObject).map(item => ({ id: idOf(item.id) ?? '', count: count(item.count) ?? 1 })).filter(item => item.id),
         relicIds,
@@ -348,7 +375,8 @@ export function topicStats(runs, { squadLimit = 3, operatorLimit = 8 } = {}) {
     const squads = new Map()
     for (const run of runs) {
         if (!run.band) continue
-        const entry = squads.get(run.band.id) ?? { id: run.band.id, name: run.band.name, n: 0, wins: 0, known: 0 }
+        const entry = squads.get(run.band.id) ?? { id: run.band.id, name: run.band.name, image: '', n: 0, wins: 0, known: 0 }
+        entry.image ||= run.band.image
         entry.n++
         if (run.success !== null) entry.known++
         if (run.success) entry.wins++
@@ -363,7 +391,8 @@ export function topicStats(runs, { squadLimit = 3, operatorLimit = 8 } = {}) {
         opSample++
         // Each operator counts once per run, however many copies the troop lists.
         for (const op of new Map(team.map(item => [item.id, item])).values()) {
-            const entry = ops.get(op.id) ?? { id: op.id, name: op.name, n: 0 }
+            const entry = ops.get(op.id) ?? { id: op.id, name: op.name, image: '', n: 0 }
+            entry.image ||= op.image
             entry.n++
             ops.set(op.id, entry)
         }
@@ -417,6 +446,17 @@ export function careerFigures(career) {
     }
 }
 
+/** Pictures of relics (收藏品) from a theme's itemInfo, where Skland gives one. */
+export function itemPictures(itemInfo) {
+    const pictures = new Map()
+    if (!isObject(itemInfo)) return pictures
+    for (const [key, item] of Object.entries(itemInfo)) {
+        const url = pictureOf(item)
+        if (url) pictures.set(key, url)
+    }
+    return pictures
+}
+
 /** Names of relics (收藏品) from a theme's itemInfo; ids without a name are left out. */
 export function itemNames(itemInfo) {
     const names = new Map()
@@ -432,13 +472,18 @@ export function itemNames(itemInfo) {
 export function topicOrder(infos, runs) {
     const latest = [...infos].sort((a, b) => b.fetchedAt - a.fetchedAt)[0]
     const names = new Map()
+    const pictures = new Map()
     for (const info of [...infos].sort((a, b) => a.fetchedAt - b.fetchedAt)) {
-        for (const topic of info.topics ?? []) if (topic.name) names.set(topic.id, topic.name)
-        if (info.topic?.name) names.set(info.topicId, info.topic.name)
+        for (const topic of [...(info.topics ?? []), info.topic ? { ...info.topic, id: info.topicId } : null]) {
+            if (!topic) continue
+            if (topic.name) names.set(topic.id, topic.name)
+            // Stored before the host check existed, or changed since: checked again here.
+            if (imageUrl(topic.pic)) pictures.set(topic.id, imageUrl(topic.pic))
+        }
     }
     const ids = [...(latest?.topics ?? []).map(topic => topic.id)]
     for (const id of [...infos.map(info => info.topicId), ...runs.map(run => run.topicId)]) if (!ids.includes(id)) ids.push(id)
-    return ids.filter(validTopicId).map(id => ({ id, name: names.get(id) ?? id }))
+    return ids.filter(validTopicId).map(id => ({ id, name: names.get(id) ?? id, pic: pictures.get(id) ?? '' }))
 }
 
 // ---------- field names, for checking the schema against a real account ----------
