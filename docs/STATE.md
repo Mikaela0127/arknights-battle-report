@@ -17,8 +17,8 @@
 
 ## Next step
 - Branch `feature/alliance-style` (worktree `.claude/worktrees/alliance-style`): play style split
-  into 總評 / 盟約 tabs (`docs/alliance-style.md`); rules, view, tests done. Next: `ally.*` copy
-  into `src/public/strings.js` (dual draft, T3 review), preview, show the owner.
+  into 總評 / 盟約 tabs (`docs/alliance-style.md`); rules, view, tests, four-language copy and
+  the T3 synthesis fixes done. Next: owner looks at the preview, then merge into main.
 - 集成戰略 v1: finish on its branch (`docs/rogue-report.md` there), then owner review and merge.
 - At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
 
