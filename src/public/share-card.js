@@ -22,7 +22,7 @@ const MONO = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospac
 const LEVELS = [0, 0.3, 0.52, 0.76, 1]
 
 /**
- * card: { kicker, title, name?, period, notEnough?, styleHeading, typeName, code, grade?,
+ * card: { kicker, title, name?, period, notEnough?, styleHeading, typeName, stamps[], grade?,
  * gradeLabel?, traits[], highlights[], radarHeading, axes[{ label, score|null }],
  * tiles[{ label, value, sub? }], activityHeading, activitySummary, days[{ day, n, inRange,
  * noData }], weekdays[7], footer, host }. Returns the canvas, sized to its content.
@@ -87,8 +87,10 @@ function paint(ctx, card, family) {
         ctx.fillText(line, PAD, y)
     }
     y += 32
-    y = codeRow(ctx, card, y, font)
-    y += 28
+    if (card.grade || card.stamps?.length) {
+        y = badgeRow(ctx, card, y, font)
+        y += 28
+    }
     font(28)
     for (const line of card.traits.slice(0, 4)) {
         const lines = wrap(ctx, line, INNER - 36)
@@ -209,28 +211,11 @@ function heading(ctx, text, y, font) {
     return y + 32
 }
 
-/** The five trait letters in boxes, then the grade badge. */
-function codeRow(ctx, card, y, font) {
-    const box = 76
-    const gap = 12
-    const letters = [...card.code]
-    letters.forEach((letter, i) => {
-        const x = PAD + i * (box + gap)
-        const known = letter !== 'X'
-        ctx.fillStyle = known ? COLORS.panel : COLORS.bg
-        ctx.fillRect(x, y, box, box)
-        ctx.strokeStyle = known ? COLORS.accent : COLORS.line
-        ctx.lineWidth = 2
-        ctx.strokeRect(x + 1, y + 1, box - 2, box - 2)
-        font(46, 700, MONO)
-        ctx.fillStyle = known ? COLORS.accent : COLORS.muted
-        ctx.textAlign = 'center'
-        ctx.fillText(letter, x + box / 2, y + box / 2 + 16)
-        ctx.textAlign = 'left'
-    })
+/** The grade badge, then up to two stamps as outlined tags; tags that do not fit are dropped. */
+function badgeRow(ctx, card, y, font) {
+    const size = 76
+    let x = PAD
     if (card.grade) {
-        const x = PAD + letters.length * (box + gap) + 28
-        const size = box
         // A slanted badge, filled with the accent.
         ctx.fillStyle = COLORS.accent
         ctx.beginPath()
@@ -245,13 +230,25 @@ function codeRow(ctx, card, y, font) {
         ctx.textAlign = 'center'
         ctx.fillText(card.grade, x + size / 2 + 8, y + size / 2 + 18)
         ctx.textAlign = 'left'
-        if (card.gradeLabel) {
+        x += size + 40
+        if (card.gradeLabel && !card.stamps?.length) {
             font(24)
             ctx.fillStyle = COLORS.muted
-            ctx.fillText(clip(ctx, card.gradeLabel, CARD_WIDTH - PAD - (x + size + 40)), x + size + 40, y + size / 2 + 9)
+            ctx.fillText(clip(ctx, card.gradeLabel, CARD_WIDTH - PAD - x), x, y + size / 2 + 9)
         }
     }
-    return y + box
+    font(28, 700)
+    for (const text of (card.stamps ?? []).slice(0, 2)) {
+        const width = ctx.measureText(text).width + 40
+        if (x + width > CARD_WIDTH - PAD) break
+        ctx.strokeStyle = COLORS.accent
+        ctx.lineWidth = 3
+        ctx.strokeRect(x + 1.5, y + 9.5, width - 3, size - 19)
+        ctx.fillStyle = COLORS.accent
+        ctx.fillText(text, x + 20, y + size / 2 + 10)
+        x += width + 20
+    }
+    return y + size
 }
 
 function radarChart(ctx, x, y, size, axes, font) {

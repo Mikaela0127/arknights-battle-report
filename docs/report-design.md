@@ -28,8 +28,8 @@ Code: `src/public/report-core.js` (figures, anchors in `ANCHORS`), `report-view.
   firepower kills/round 10→0, 28→35, 48→70, 75→100; boss 0→0, 1→65, 2.4→100;
   tempo s/round 180→0, 105→50, 45→100; H/Q early = round ≤ 40% of the typical cleared
   run, decisive when ≥ 35% of interruptions are early.
-- Type name = epithet (B/D × H/Q/X) + core (S/T × A/R/X); F/V shows in the code and
-  description only. Grade from the mean of available axes: S ≥ 75, A ≥ 60, B ≥ 45.
+- Play style: since 2026-12-14 six tiered dimensions and a composed title
+  (`docs/play-style-v2.md`). Grade from the mean of available axes: S ≥ 75, A ≥ 60, B ≥ 45.
 - Highlights, in order, up to three: best strategy (≥ 5 matches), longest win streak,
   hidden bosses, most kills in one match, favourite starting hour.
 - Names of strategies, alliances and operators come from the stored season metadata
@@ -108,33 +108,13 @@ anchor values), so a score means the same thing next month:
   補救能力, 領袖挑戰, 盟約理解, 人力調度, 裝備活用). Official and free, but per season
   only (no week/month), and they are counts of titles, not a skill score.
 
-## Evaluation: a personality-test style type (traits chosen by the user 2026-12-12)
+## Evaluation
 
-Five two-way traits from the matches in range give 32 types (like MBTI's letters):
-
-| Trait | Split | Measure |
-|---|---|---|
-| Solo **S** / Team **T** | more solo or team matches | `modeType` |
-| Bold **B** / Steady **D** | ≥ 50% of matches at 絕境 or harder vs not | `modeDifficulty` |
-| Focused **F** / Varied **V** | top strategy ≥ 40% of matches vs spread out | `bandId` |
-| Stubborn **H** / Decisive **Q** 死守 / 果斷 | share of interrupted matches that ended early | `completeState`, `passRound` |
-| Alliance **A** / Roster **R** 盟約流 / 陣容流 | Synergy axis vs Build axis, whichever is higher | `bondInfo`, `chessSquad` |
-
-- **死守 / 果斷 caveat**: Skland marks a match only as success or 模擬中斷; it does
-  not say whether the player quit or lost. Proposal: an interruption in the first
-  third of the rounds counts as "restarted early" (果斷), a later one as "fought to the
-  end" (死守); thresholds to calibrate on stored matches.
-- **盟約流 / 陣容流** needs stored squads; without 10 of them the trait shows as
-  undecided (letter `X`) and the type falls back to the other four letters.
-- **32 types × 4 languages**: too many to write one by one. Proposal: compose the
-  name from parts (an adjective per trait pair plus a noun from the strongest radar
-  axis, e.g. 「果斷的孤狼盟約師」) and write short sentences per trait (10 traits × 4
-  languages), joined into the description. Still no AI cost.
-- Under the type: an overall grade (S/A/B/C from the radar mean) and two or three
-  generated highlights from rules: best strategy by win rate (≥ 5 matches), longest win
-  streak, record kills, first hidden boss, favourite hour.
-- Same sample minimum as the radar. Later option: an LLM rewrites the highlights in
-  a character's voice (costs per call; needs a server or the user's own key).
+Replaced on 2026-12-14 by play style v2: six dimensions with 3-4 tiers each, a title
+from the most extreme one, synonyms picked by a stable seed with a reword button, the
+區 and nation-landslide titles, and stamps. Rules, thresholds and the owner's decisions:
+`docs/play-style-v2.md`. The first version (five two-way letters such as SBFHX) is in
+git history before that date.
 
 ## Footnotes (R12)
 
@@ -145,11 +125,11 @@ section (user, 2026-12-12).
 - **Under the radar**, visible: the sample ("based on 42 matches, 12/12–12/31";
   Build: "18 with a stored squad"). Collapsed: one line per axis on what it measures;
   that scales are fixed, so scores compare across weeks and seasons; greyed axes and why.
-- **Under the evaluation**, same pattern. Visible: the sample. Collapsed: how the type
-  is decided (five traits, each from one measure, with the split used); that 死守 /
-  果斷 is inferred from when an interruption happened because Skland does not say
-  whether the player quit; undecided traits and why; that this is a fan-made reading
-  of the player's own records, not an official rating.
+- **Under the evaluation**, same pattern. Visible: the sample. Collapsed: the six
+  dimensions; how the title is put together and what the reword button does; that
+  early or late interruption is inferred because Skland does not say whether the
+  player quit; the easter-egg rules; the grade; dimensions left out for lack of data;
+  that this is a fan-made reading of the player's own records, not an official rating.
 
 ## Summary figures (R13)
 

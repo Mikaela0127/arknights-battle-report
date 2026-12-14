@@ -14,12 +14,12 @@
   volume); no rows yet.
 - Live since 2026-12-14 (run 49186989108): 3D entry animation (`src/public/intro.js`, `#intro` in
   `index.html`; dark scene, blueprint palette in light) and a tactical art pass in `styles.css`.
-- Play-style v2 proposed, not built (`docs/play-style-v2.md`): letter code dropped, six
-  tiered dimensions, synonym seed, 區 and alliance-landslide titles, stamps.
+- Play-style v2 built on branch `feature/play-style-v2`, not merged (`docs/play-style-v2.md`):
+  `playStyle()` in `report-core.js`, reword button, stamps on the card and share image, `style.*` copy.
 
 ## Next step
-- Build play-style v2 once the owner settles the open decisions at the end of
-  `docs/play-style-v2.md` (`traits()` in `report-core.js`, `report-view.js`, `share-card.js`).
+- Owner checks play-style v2 in preview `battle-report-dev`; then merge the branch into main
+  and push (push = deploy; T1 review of `git diff origin/main..HEAD` first).
 - Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8):
   read the calibration file, recompute anchors every 3 players until 30.
 
@@ -30,10 +30,10 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Play-style v2: the five open decisions in `docs/play-style-v2.md`.
+- Play-style v2: owner approval to merge and push.
 
 ## Last verified
-- 2026-12-13: `(cd src && npm test)` 121/121; run 49165720193 passed; live
-  `/api/calibration` with a random secret: POST 200, DELETE deleted:true, cross-site 403.
 - 2026-12-14: `(cd src && npm test)` 121/121; run 49186989108 passed; live `intro.js` is the
   latest build; preview: intro in both themes, tap skips, page unlocks after the exit fade.
+- 2026-12-14, branch: `(cd src && npm test)` 126/126; preview: title, reword, stamps, share
+  image, en/ja copy.

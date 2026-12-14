@@ -3,8 +3,8 @@
 // few sizes known only at run time are set through the CSSOM.
 import { attachSlider } from './slider.js'
 import {
-    AXES, RANGES, allianceTier, calibration, dayGrid, grade, highlights, hqReason, mostUsed, radar, rated, readMatch, selectRange, shade, weekDays,
-    summary, traits
+    AXES, LEAD_ORDER, RANGES, allianceTier, calibration, dayGrid, grade, highlights, mostUsed, pick, playStyle, radar, rated, readMatch, seedOf,
+    selectRange, shade, summary, weekDays
 } from './report-core.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -64,16 +64,38 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         : el('p', 'note warn', t('report.notEnough', { n: integer.format(figures.sample) }))
 
     // ----- evaluation -----
-    const letters = traits(matches, figures.axes)
-    figures.hqReason = hqReason(matches)
-    const [sT, bD, , hQ, aR] = letters
-    // Undecided letters: without solo/team the core is generic; without difficulty the
-    // name drops its epithet. Lines for traits 1–3 appear only when decided.
-    const core = sT === 'X' ? t('eval.core.N') : t(`eval.core.${sT}${aR}`)
-    const typeName = bD === 'X' ? core : t('eval.name', { epithet: t(`eval.epithet.${bD}${hQ}`), core })
-    const undecided = ['', '', '', figures.hqReason === 'noClear' ? 'eval.trait.HX0' : 'eval.trait.HX', 'eval.trait.AX']
-    const traitLines = letters.map((letter, i) => (letter !== 'X' ? t(`eval.trait.${letter}`) : undecided[i] ? t(undecided[i]) : null))
-        .filter(Boolean)
+    // Each string holds near-synonyms separated by "|"; a seed from the role, range and
+    // latest match picks one, so a page and its share image agree until the data changes.
+    // The reword button steps every pick to the next synonym.
+    const style = playStyle(matches, figures.axes)
+    const seed = seedOf([[...new Set(matches.map(match => match.uid))].sort().join(','), range, style.n, matches.at(-1).end ?? 0].join('|'))
+    const nationName = style.nation ? t(`style.nation.${style.nation}`) : null
+    const describe = offset => {
+        const choose = (key, slot, params = {}) => pick(t(key, params).split('|').map(text => text.trim()).filter(Boolean), seed, slot, offset)
+        if (style.n < 3) return { title: choose('style.onboarding', 'title'), lines: [choose('style.line.onboarding', 'line')] }
+        const lead = style.lead ? style.dims[style.lead].tier : null
+        const core = choose(style.doctrine ? `style.core.${style.doctrine}` : 'style.core.none', 'core')
+        const noun = style.qu && nationName ? t('style.quNation', { nation: nationName })
+            : style.qu ? choose('style.qu', 'noun')
+                : nationName ? t(`style.landslide.${style.nation}`)
+                    : style.coop ? t('style.noun', { prefix: choose(`style.prefix.${style.coop}`, 'prefix'), noun: core }) : core
+        const title = lead ? t('style.name', { modifier: choose(`style.mod.${style.lead}.${lead}`, 'mod'), noun }) : noun
+        // The leading dimension first, so the share image (four lines) keeps it.
+        const order = style.lead ? [style.lead, ...LEAD_ORDER.filter(key => key !== style.lead)] : LEAD_ORDER
+        const lines = [
+            style.qu ? choose('style.line.qu', 'qu', { rate: percent.format(figures.axes.win.value) }) : null,
+            nationName ? choose('style.line.landslide', 'landslide', { nation: nationName }) : null,
+            ...order.map(key => (style.dims[key] ? choose(`style.line.${key}.${style.dims[key].tier}`, `line.${key}`) : null)),
+            style.coop ? choose(`style.line.coop.${style.coop}`, 'line.coop') : null,
+            style.doctrine ? choose(`style.line.doctrine.${style.doctrine}`, 'line.doctrine') : null
+        ].filter(Boolean)
+        return { title, lines }
+    }
+    let offset = 0
+    let described = describe(offset)
+    const stampTexts = style.n < 3 ? [] : style.stamps.map(([key, params]) => t(`style.stamp.${key}`, {
+        strategy: params.strategy === undefined ? undefined : name(names.strategies, params.strategy)
+    }))
     const hourFormat = new Intl.DateTimeFormat(language, { hour: 'numeric' })
     const highlightLines = highlights(matches, id => name(names.strategies, id)).map(([key, params]) => t(key, {
         ...params,
@@ -82,15 +104,30 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         hour: params.hour === undefined ? undefined : hourFormat.format(new Date(2000, 0, 1, params.hour))
     }))
     const letterGrade = grade(figures.axes)
+    const titleNode = el('span', '', described.title)
+    const lineList = el('ul', 'traits', ...described.lines.map(line => el('li', '', line)))
+    let shareCard = null
+    const reword = el('button', 'link-button reword', t('style.reword'))
+    reword.type = 'button'
+    reword.addEventListener('click', () => {
+        described = describe(++offset)
+        titleNode.textContent = described.title
+        lineList.replaceChildren(...described.lines.map(line => el('li', '', line)))
+        if (shareCard) Object.assign(shareCard, { typeName: described.title, traits: described.lines })
+    })
+    const badges = [
+        letterGrade && figures.enough ? el('span', 'grade', t('eval.grade', { grade: letterGrade })) : null,
+        ...stampTexts.map(text => el('span', 'stamp', text))
+    ].filter(Boolean)
     const evaluation = el('div', `report-block eval${figures.enough ? '' : ' greyed'}`,
         el('h3', '', t('eval.heading')),
         notEnough?.cloneNode(true),
-        el('p', 'type-name', typeName),
-        el('p', 'type-code', el('span', 'code', letters.join('')),
-            letterGrade && figures.enough ? el('span', 'grade', t('eval.grade', { grade: letterGrade })) : null),
-        el('ul', 'traits', ...traitLines.map(line => el('li', '', line))),
+        el('p', 'type-name', titleNode, style.n >= 3 ? reword : null),
+        badges.length ? el('p', 'type-badges', ...badges) : null,
+        lineList,
         highlightLines.length ? el('ul', 'highlights', ...highlightLines.map(line => el('li', '', line))) : null,
-        footnote(sampleText('eval.sample'), ['how.eval.traits', 'how.eval.hq', 'how.eval.undecided', 'how.eval.unofficial'].map(key => t(key)), t))
+        footnote(sampleText('eval.sample'), ['how.eval.dims', 'how.eval.title', 'how.eval.hq', 'how.eval.eggs', 'how.eval.grade', 'how.eval.undecided', 'how.eval.unofficial']
+            .map(key => t(key)), t))
 
     // ----- radar -----
     const radarSample = [sampleText('radar.sample'), figures.squadSample ? t('radar.buildSample', { n: integer.format(figures.squadSample) }) : null]
@@ -177,11 +214,11 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
             period: `${t(`range.${range}`)} · ${sampleText('eval.sample')}`,
             notEnough: figures.enough ? null : t('report.notEnough', { n: integer.format(figures.sample) }),
             styleHeading: t('eval.heading'),
-            typeName,
-            code: letters.join(''),
+            typeName: described.title,
+            stamps: stampTexts,
             grade: letterGrade && figures.enough ? letterGrade : null,
             gradeLabel: t('eval.grade', { grade: '' }).trim(),
-            traits: traitLines,
+            traits: described.lines,
             highlights: highlightLines,
             radarHeading: t('radar.heading'),
             axes: AXES.map(axis => ({ label: t(`radar.${axis}`), score: figures.axes[axis] ? Math.round(figures.axes[axis].score) : null })),
@@ -197,6 +234,7 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         }
         const share = el('button', 'secondary share-button', t('share.button'))
         share.type = 'button'
+        shareCard = card
         share.addEventListener('click', () => onShare(card))
         head.append(share)
     }
