@@ -1,0 +1,84 @@
+# 明日方舟戰報（Arknights Report）
+
+[English](README.md) | 繁體中文
+
+兩個小網頁，從森空島讀取**你自己的**明日方舟紀錄，存在你的瀏覽器裡，整理成報告：
+
+- **衛戍協議戰報**：每一局都保存在本機。作戰風格評價分成「總評」與「盟約」兩個分頁，
+  另有六軸能力雷達、最常用的策略、盟約與幹員、GitHub 風格的活躍度方格，以及分享圖片。
+- **集成戰略戰報**：每個主題的對局，依難度分開，含分隊、幹員、收藏品、森空島的生涯數據，
+  以及附詳情的對局列表。
+
+兩者來自同一個映像檔；設定 `SITE=rogue` 就會在另一個網址提供集成戰略站，兩站的頁首互相連結
+（`PEER_URL`）。登入方式與下面的隱私設計相同，但資料不共用：各站各自保存。
+
+森空島只顯示最近的對局。偶爾同步一次，網頁就會替你留下更早的紀錄。
+
+## 隱私設計
+
+- 沒有帳號系統。伺服器只提供網頁和一個登入中繼，中繼不保存、不記錄任何東西。伺服器唯一會
+  保存的，是你自願開啟的復原碼備份，而且只存密文（見下文）。
+- 三種綁定方式：貼上 skland.com 的 Cred（電腦）、用森空島 App 掃 QR 碼（電腦與手機），
+  或在官網登入後複製 web-api.hypergryph.com/account/info/hg 顯示的帳號 token（只用手機也行）。
+- QR 碼與官網登入需要中繼，因為鷹角的登入服務只回應自家網站。中繼把掃碼結果或貼上的帳號
+  token 換成一次性代碼；網頁再直接拿這個代碼向森空島換 Cred，所以 Cred 永遠不會經過伺服器。
+  帳號 token 只在單一請求期間存在於中繼。直接貼 Cred 則完全不經過中繼。
+- 森空島 Cred 只留在網頁記憶體裡（重新整理就消失），只送往森空島 API，並在瀏覽器內簽章
+  （Web Crypto HMAC + MD5）。
+- 對局存在這個瀏覽器、這個網址的 IndexedDB。可以從「資料管理」匯出 JSON 備份，匯入到別的
+  瀏覽器或網址。集成戰略的對局目前只存在這個瀏覽器（尚無匯出或備份）。
+- 選用的復原碼備份（衛戍協議站，「資料管理」）：
+  - 瀏覽器產生一組 28 字元的代碼：120 位元隨機數加一個檢查碼。
+  - 由代碼導出備份 id 與 AES-256-GCM 金鑰（HKDF-SHA-256）。
+  - 把壓縮後的存檔加密，以該 id 把密文存到伺服器。伺服器只保存 id 的雜湊，所以光有伺服器
+    上的檔案無法取回備份。
+  - 在另一台裝置輸入代碼，即可還原並合併所有資料。
+  - 伺服器讀不到備份內容，也無法找回遺失的代碼。
+  - 180 天未使用的備份會被刪除。
+- 嚴格的 Content-Security-Policy：腳本只能來自網站本身；網路請求只能送往網站本身（登入中繼）
+  與森空島 API；圖片只能來自網站本身與鷹角的 CDN。
+
+## 在本機執行
+
+需要 Node 22 以上，或 Docker。
+
+```bash
+(cd src && npm test)
+docker build -t arknights-battle-report:dev src
+docker run --rm -p 127.0.0.1:3001:3001 arknights-battle-report:dev
+# 集成戰略站，同一個映像檔：
+docker run --rm -e SITE=rogue -e PEER_URL=http://localhost:3001/ -p 127.0.0.1:3003:3001 arknights-battle-report:dev
+```
+
+然後開啟 <http://localhost:3001>（衛戍協議）或 <http://localhost:3003>（集成戰略）。
+Web Crypto 與剪貼簿需要安全環境，所以 localhost 以外的位址都必須透過 HTTPS 提供。
+
+## 發布與部署
+
+每次推送到 `main`、且改動了程式（`src/`）或發布流程時，都會先跑測試，再把映像檔發布到
+`ghcr.io/mikaela0127/arknights-battle-report`，標記為 `:build-N`（N 隨每次執行與重跑遞增，
+並作為標籤寫進映像檔）。映像檔以 cosign 簽章（keyless，綁定本 repo 的發布流程、`main` 與
+push 事件），然後把 `:release` 移到這一版；如果 `main` 上已有更新的程式改動，則交給那次執行
+部署。版本標籤（`v1.2.3`）只是 git 上的標記。
+
+`deploy/` 放的是部署範例：一個執行固定 digest 的 compose 檔、一個帶 HTTPS（可選密碼）的
+Caddy 站點設定，以及一個 systemd 計時器。計時器的 `update.sh` 每 2 分鐘拉取 `:release`，
+只有簽章驗證通過（簽自 `main`）才部署，新容器不健康就回滾；它不會退回較小的 build 編號，
+也不會重試失敗過的 digest。驗證使用固定 digest 的 cosign 映像檔。請以 docker 群組中的
+非 root 使用者、在只有該使用者可寫入的資料夾中執行。GHCR 套件必須設為公開才能匿名拉取。
+
+compose 檔以第二個服務（`rogue-report`，`SITE=rogue`）用同一個映像檔執行集成戰略站。
+各站的 `PEER_URL`（另一站的網址，用於頁首連結）寫在伺服器上的 `compose.override.yml`。
+
+## 備註
+
+- 森空島 API 並非官方公開，是社群逆向分析而來，隨時可能改變。本工具只讀取你自己的資料，
+  而且只在你按下同步時讀取。
+- 盟約階數規則（`src/public/alliance-tiers.js`）取自遊戲活動資料表，來源為
+  [ArknightsGameData](https://github.com/Kengxxiao/ArknightsGameData) 的鏡像。
+- 非官方、非商業用途；與鷹角網路及森空島無關。明日方舟的名稱、資料與美術屬於鷹角網路，
+  不在本專案授權範圍內。圖片從鷹角的 CDN 載入，並未重新散布。
+
+## 授權
+
+本 repo 的程式碼採 MIT 授權，見 [LICENSE](LICENSE)。

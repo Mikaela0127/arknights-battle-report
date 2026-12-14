@@ -1,12 +1,24 @@
-# Stronghold Protocol Battle Report
+# Arknights Report
 
-A small web page that reads **your own** Arknights 卫戍协议 (Stronghold Protocol)
-match history from Skland (森空岛), keeps every match in your browser, and turns it into
-a battle report: play-style evaluation, a six-axis radar, most-used strategies,
-alliances and operators, and a GitHub-style activity grid.
+English | [繁體中文](README.zh-Hant.md)
 
-Skland only shows your latest 100 matches. Sync now and then and the page keeps the
-older ones for you.
+Two small web pages that read **your own** Arknights records from Skland (森空岛), keep
+them in your browser, and turn them into reports:
+
+- **Stronghold Protocol (卫戍协议) battle report**: every match kept locally, a
+  play-style evaluation with an overall tab and an alliance tab, a six-axis radar,
+  most-used strategies, alliances and operators, a GitHub-style activity grid and a
+  share image.
+- **Integrated Strategies (集成战略) report**: runs for every theme, per difficulty,
+  with squads, operators, collectibles, Skland's lifetime figures and a run list with
+  details.
+
+Both run from the same image; `SITE=rogue` serves the Integrated Strategies site on its
+own address, and each site links to the other (`PEER_URL`). They share the login
+methods and the privacy model below, but not storage: each keeps its own data.
+
+Skland only shows your latest matches. Sync now and then and the page keeps the older
+ones for you.
 
 ## Privacy model
 
@@ -26,7 +38,9 @@ older ones for you.
   Skland's API, signed in the browser (Web Crypto HMAC + MD5).
 - Matches live in this browser's IndexedDB for this site's address. Export a JSON
   backup from the Data menu; import it to move to another browser or address.
-- Optional recovery-code backup (Data menu):
+  Integrated Strategies runs are kept in this browser only for now (no export or
+  backup yet).
+- Optional recovery-code backup (Stronghold Protocol site, Data menu):
   - The browser makes a 28-character code: 120 random bits plus a check.
   - From the code it derives a vault id and an AES-256-GCM key (HKDF-SHA-256).
   - It encrypts the gzipped archive and stores the ciphertext on the server under the
@@ -47,9 +61,12 @@ Node 22 or newer, or Docker.
 (cd src && npm test)
 docker build -t arknights-battle-report:dev src
 docker run --rm -p 127.0.0.1:3001:3001 arknights-battle-report:dev
+# The Integrated Strategies site, from the same image:
+docker run --rm -e SITE=rogue -e PEER_URL=http://localhost:3001/ -p 127.0.0.1:3003:3001 arknights-battle-report:dev
 ```
 
-Then open <http://localhost:3001>. Web Crypto and the clipboard need a secure context,
+Then open <http://localhost:3001> (Stronghold Protocol) or <http://localhost:3003>
+(Integrated Strategies). Web Crypto and the clipboard need a secure context,
 so anything other than localhost must be served over HTTPS.
 
 ## Releases and deployment
@@ -65,8 +82,13 @@ run deploys. Version tags (`v1.2.3`) are plain git markers.
 site with HTTPS (and an optional password), and a systemd timer whose `update.sh`
 pulls `:release` every 2 minutes, deploys it only if the signature verifies (signed
 from `main`), and rolls back if the new container is not healthy; it never moves to a
-lower build number or retries a digest that failed. It verifies with a digest-pinned cosign image. Run it as a
-non-root user in the docker group, from a folder only that user can write. The GHCR package must be public for an anonymous pull.
+lower build number or retries a digest that failed. It verifies with a digest-pinned
+cosign image. Run it as a non-root user in the docker group, from a folder only that
+user can write. The GHCR package must be public for an anonymous pull.
+
+The compose file runs the Integrated Strategies site as a second service
+(`rogue-report`, `SITE=rogue`) from the same image. Each site's `PEER_URL` (the other
+site's address, for the header link) goes in a `compose.override.yml` on the server.
 
 ## Notes
 
