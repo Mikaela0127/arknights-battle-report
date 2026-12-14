@@ -44,6 +44,10 @@ const state = {
     reportData: { matches: [], resources: [], names: nameIndex([]) },
     busy: false,
     syncing: null, // the client a sync is running for
+    // A sync is still running, even one an unbind left behind: a new one waits for it,
+    // so a quick unbind and rebind never has two syncs asking Skland at once.
+    running: false,
+    syncAfterRun: false, // a sync asked for while an abandoned one was still running
     archive: null,
     viewSeq: 0
 }
@@ -490,6 +494,7 @@ function unbind() {
     showError('sync-error', '')
     // A sync for this client never releases the lock once unbound: release it here.
     // An import, delete, backup or login in progress keeps it until it finishes.
+    state.syncAfterRun = false
     if (state.syncing) {
         state.syncing = null
         setBusy(false)
@@ -507,7 +512,7 @@ function renderLoginButtons() {
 function setBusy(busy) {
     state.busy = busy
     renderLoginButtons()
-    $('sync-button').disabled = busy || consentPending || !state.client || !state.uid || !state.archive
+    $('sync-button').disabled = busy || state.running || consentPending || !state.client || !state.uid || !state.archive
     // The bind that raised the consent card is still finishing: an answer now would lose its import.
     $('consent-no').disabled = busy
     $('consent-yes').disabled = busy
@@ -558,8 +563,12 @@ function renderRoles() {
 
 async function sync() {
     if (state.busy || consentPending || !state.client || !state.uid || !state.archive) return
+    // A sync an unbind left behind is still running: this one (the sync after a bind;
+    // the button is disabled meanwhile) runs once that one ends.
+    if (state.running) { state.syncAfterRun = true; return }
     const { client, uid } = state
     const stillBound = () => state.client === client
+    state.running = true
     setBusy(true)
     state.syncing = client
     showError('sync-error', '')
@@ -608,9 +617,14 @@ async function sync() {
             showError('sync-error', errorText(error))
         }
     } finally {
+        state.running = false
         if (stillBound()) {
             state.syncing = null
             setBusy(false)
+        } else setBusy(state.busy) // an abandoned sync: the button may be used again
+        if (state.syncAfterRun) {
+            state.syncAfterRun = false
+            setTimeout(() => void sync(), 0)
         }
         await loadStoredRoles()
         await refreshArchiveView()

@@ -247,7 +247,7 @@ export function createClient(cred, { fetchImpl = globalThis.fetch.bind(globalThi
 
         /** One Integrated Strategies theme of a role: runs, career and the theme list. */
         rogue(uid, userId, topicId) {
-            if (!ROGUE_TOPIC.test(String(topicId)) || !SKLAND_USER_ID.test(String(userId))) {
+            if (typeof topicId !== 'string' || typeof userId !== 'string' || !ROGUE_TOPIC.test(topicId) || !SKLAND_USER_ID.test(userId)) {
                 return Promise.reject(new SklandError('server', 'bad rogue query'))
             }
             return get('/api/v1/game/arknights/rogue', { uid, params: { uid, targetUserId: userId, topicId } })

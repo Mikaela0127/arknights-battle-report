@@ -65,6 +65,8 @@ export function resolvePath(urlPath, site = 'stronghold') {
     const file = normalize(join(root, path))
     if (!file.startsWith(root + sep)) return null
     const name = file.slice(root.length + 1)
+    // Windows drops a trailing dot or space from a name, so /rogue./ would reach rogue/.
+    if (name.split(sep).some(part => /[. ]$/.test(part))) return null
     if (site === 'stronghold') {
         // Lower case: on a case-insensitive disk (a Mac in development) /Rogue/ is the same folder.
         const lower = name.toLowerCase()

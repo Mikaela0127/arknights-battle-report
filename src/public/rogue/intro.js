@@ -121,8 +121,20 @@
         const skipByKey = event => {
             if (event.key === 'Enter' || event.key === ' ') event.preventDefault()
             // Space presses a button on keyup.
+            // The guard stays until Space itself comes up, whatever other key is released first.
             if (event.key === ' ' && !event.repeat) {
-                addEventListener('keyup', up => { if (up.key === ' ') up.preventDefault() }, { once: true, capture: true })
+                // Leaving the window drops the keyup, so the guard goes with the focus too.
+                const done = () => {
+                    removeEventListener('keyup', guard, true)
+                    removeEventListener('blur', done)
+                }
+                const guard = up => {
+                    if (up.key !== ' ') return
+                    up.preventDefault()
+                    done()
+                }
+                addEventListener('keyup', guard, true)
+                addEventListener('blur', done)
             }
             leave()
         }

@@ -24,6 +24,10 @@ test('serves pages with security headers and refuses other methods', async () =>
 })
 
 test('each site serves its own files; the Stronghold site never serves the rogue folder', () => {
+    for (const path of ['/rogue./app.js', '/rogue%20/app.js', '/rogue../index.html', '/app.js.', '/index.html%20']) {
+        assert.equal(resolvePath(path), null, path)
+        assert.equal(resolvePath(path, 'rogue'), null, path)
+    }
     assert.equal(resolvePath('/rogue/'), null)
     assert.equal(resolvePath('/rogue/app.js'), null)
     assert.equal(resolvePath('/%72ogue/core.js'), null)
@@ -83,6 +87,18 @@ test('the rogue site: its page at the root, the link filled in, no backups', asy
     // A store was passed in, but this site keeps none.
     const vault = await fetch(base + '/api/vault', { headers: { 'X-Vault-Id': 'a'.repeat(64) } })
     assert.equal(vault.status, 503)
+    await vault.arrayBuffer()
+    // Writes are refused too, before the body is read or the origin checked.
+    for (const method of ['PUT', 'DELETE']) {
+        const write = await fetch(base + '/api/vault', { method, headers: { 'X-Vault-Id': 'a'.repeat(64), 'Content-Type': 'application/octet-stream' }, body: 'x' })
+        assert.equal(write.status, 503, method)
+        await write.arrayBuffer()
+    }
+    for (const method of ['POST', 'DELETE']) {
+        const upload = await fetch(base + '/api/calibration', { method, headers: { 'Content-Type': 'application/json' }, body: '{}' })
+        assert.equal(upload.status, 503, method)
+        await upload.arrayBuffer()
+    }
 })
 
 test('the Stronghold site without PEER_URL leaves the link out', async () => {

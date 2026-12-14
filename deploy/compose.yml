@@ -15,8 +15,9 @@ services:
     environment:
       VAULT_DIR: /data/vaults
       CALIBRATION_DIR: /data/calibration
-      # The Integrated Strategies site, for the header link; leave out to hide the link.
-      PEER_URL: https://rogue.example.com/
+      # PEER_URL (the other site's address, for the header link) is a real domain: set it
+      # in the server-only compose.override.yml, never here. Unset hides the link; set it
+      # only once the other site answers.
     volumes:
       - backups:/data
     cap_drop: [ALL]
@@ -37,7 +38,7 @@ services:
     read_only: true
     environment:
       SITE: rogue
-      PEER_URL: https://report.example.com/
+      # PEER_URL: in compose.override.yml, as above.
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m

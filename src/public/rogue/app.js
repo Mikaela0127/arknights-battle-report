@@ -49,6 +49,9 @@ const state = {
     busy: false,
     store: undefined, // undefined while opening, null if this browser cannot store
     updating: null, // the client an update is running for
+    // An update is still running, even one an unbind left behind: a new one waits for it,
+    // so a quick unbind and rebind never has two updates asking Skland at once.
+    running: false,
     storedRoles: [],
     viewSeq: 0
 }
@@ -443,7 +446,7 @@ function setBusy(busy) {
     $('bind-button').disabled = busy || qrPhase === 'binding'
     $('token-button').disabled = busy || qrPhase === 'binding'
     $('qr-start').disabled = busy || qrPhase !== 'idle'
-    $('update-button').disabled = busy || !state.client || !state.uid || !state.store
+    $('update-button').disabled = busy || state.running || !state.client || !state.uid || !state.store
     $('update-button').hidden = !state.client
     $('clear-button').disabled = busy || !state.store
     $('role-pick').disabled = busy
@@ -554,8 +557,9 @@ async function drawView() {
 /** One manual update: the userId lookup, then one request per theme, a pause between them. */
 async function update() {
     const { client, uid, store } = state
-    if (state.busy || !client || !uid || !store) return
+    if (state.busy || state.running || !client || !uid || !store) return
     const stillBound = () => state.client === client
+    state.running = true
     setBusy(true)
     state.updating = client
     showError('update-error', '')
@@ -587,6 +591,7 @@ async function update() {
         }
         // Role names again too, in case the stored runs were deleted while bound.
         await store.putRoles(state.roles)
+        if (!stillBound()) return
         const added = await store.putRuns(runs)
         if (!stillBound()) return
         await store.putTopics(infos)
@@ -604,10 +609,11 @@ async function update() {
             showError('update-error', errorText(error))
         }
     } finally {
+        state.running = false
         if (stillBound()) {
             state.updating = null
             setBusy(false)
-        }
+        } else setBusy(state.busy) // an abandoned update: the button may be used again
         await refreshView()
     }
 }
