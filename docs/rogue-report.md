@@ -1,0 +1,111 @@
+# Integrated Strategies (集成战略) report: v1
+
+Status: 2026-12-14, v1 on its own branch, not merged. Built and
+checked against synthetic runs only: no field below has been seen on a live account.
+
+## What v1 does
+
+- A switch at the top of the page chooses 衛戍協議 or 集成戰略. The 衛戍 sections are
+  only hidden (`main[data-view="rogue"]`), so their code and rendering are unchanged.
+  The choice is remembered (`abr.view`).
+- With a bound account, "Update" reads every theme once, then the report shows one
+  theme at a time: tiles, endings, squads, operators, the lifetime block from Skland,
+  the run list with details, and a "Fields received" panel.
+- Runs are kept in a separate IndexedDB database, `arknights-rogue`. The Stronghold
+  Protocol database (`arknights-battle-report`) is not upgraded or touched.
+- Not in v1: JSON export and import, recovery-code backup, calibration upload, share
+  image, play-style text. Each changes a format or a server contract and needs its own
+  decision. The page says the runs are kept in this browser only.
+
+Code: `src/public/rogue-core.js` (pure rules, tested in `src/test/rogue-core.test.js`),
+`rogue-db.js` (IndexedDB), `rogue-view.js` (DOM), `rogue-page.js` (switch, update,
+wiring), new methods `userId()` and `rogue()` in `skland.js`.
+
+## Requests
+
+All signed by the existing `get()` in `skland.js` and sent only to `zonai.skland.com`.
+
+| Request | When | Read |
+|---|---|---|
+| `GET /api/v1/user/teenager` | Once per bound client, on the first update | `data.teenager.userId` |
+| `GET /api/v1/user/me` | Only if the call above has no id or a server error | `data.user.id` |
+| `GET /api/v1/game/arknights/rogue?uid=&targetUserId=&topicId=` | Once per theme per update, 800 ms apart | Everything below |
+
+- The Skland user id stays in the client's memory, like the Cred; it is never stored.
+- The first theme asked is the first one in the stored theme list, or `rogue_1` when
+  nothing is stored yet. Its answer's `topics[]` lists the rest; each is asked once.
+  If the first theme fails with a server error and no list exists, `rogue_1` is tried
+  once. At most 12 themes are read from a list.
+- A theme that fails with a server error is skipped and counted in the status line. A
+  rejected Cred, a network failure or a clock (signature) error stops the update.
+- The update takes the page's busy lock, so it never runs beside a 衛戍 sync, import,
+  clear or backup. Unbinding stops it before its next request.
+
+## Stored data
+
+`runs` store, key `[uid, topicId, id]`:
+`{ uid, topicId, id, endTs, favoured, firstSeenAt, lastSeenAt, raw }`.
+
+- `raw` is the run as Skland sent it, so fields added later stay available.
+- One answer's `history.records[]` and `history.favourRecords[]` are read together; a
+  run in both is stored once and marked `favoured`. A starred run older than the
+  `records` window is therefore still kept.
+- Merge rule (same as 衛戍 matches): the copy seen later wins field by field, but only
+  with a real value; `null`, `''` and `[]` never erase a stored value. `favoured`
+  follows the later copy. Nothing is deleted by an update.
+- A run whose own ids name another theme (`rogue_N_` prefix on its squad, collectible
+  or totem ids) is not stored under the theme asked, and the status line counts it.
+  This guards against an answer that ignores `topicId`, without relying on
+  `isSelected`.
+
+`topics` store, key `[uid, topicId]`, the newest answer per theme without its runs:
+`{ topic {id, name, pic}, topics[], selected, career, history (no records), itemInfo,
+responseKeys, fetchedAt }`. `gameUserInfo` and `userCharInfo` are not kept.
+
+## Report rules (`rogue-core.js`)
+
+- Unknown is never zero: a missing or malformed field reads as `null`, and averages
+  say how many runs they rest on.
+- `success`: boolean, `0`/`1` or `'true'`/`'false'`; anything else is unknown and left
+  out of the success rate.
+- Highest difficulty cleared: the largest `modeGrade` among successful runs. Skland's
+  own `career.clearInfo.difficulty` is shown separately in the lifetime block.
+- Endings reached: `endingText` of successful runs, counted.
+- Favourite squads: `band.id` counted over all runs, with success rate.
+- Most-used operators: `troopChars` (else `initChars`), each operator once per run.
+- Averages: score, run time (`endTs - startTs`, seconds or milliseconds accepted),
+  nodes (`cntArrivedNode`), zones (`cntCrossedZone`), boss fights (`cntBattleBoss`).
+- Lifetime block: `clearInfo` plus every top-level number of `career`, in Skland's
+  order. Only `game` and `node` get a label; every row also shows its raw field name
+  until each meaning is confirmed. Nested theme-specific blocks are not shown.
+- Run details: starting operators, `lastChars`, collectibles (names from `itemInfo`,
+  else the id), totems, tags, last stage, seed.
+- Ties in rankings sort by id (code point), so every browser language agrees.
+
+## Unverified (check on a live account)
+
+1. **Every field shape.** The schema comes from community notes
+   (FrostN0v0/nonebot-plugin-skland, ProbiusOfficial/Skland_API). The "Fields
+   received" panel lists field names only, never values, so the owner can copy it and
+   compare without sharing data.
+2. **How many runs `records[]` holds.** Assumed a recent window, like 衛戍. Look at
+   the run count after the first update, then again after a week of play.
+3. **`isSelected`.** Whether it marks the theme asked for or the player's own choice.
+   The fields panel shows `selected: requested / other / none`.
+4. **`/user/teenager`** as the source of `targetUserId`, and `/user/me` as a fallback.
+5. **`modeGrade`** as the difficulty number, and the meaning of `mode` (shown raw).
+6. **Run ids**: unique per account and theme, stable between fetches. If ids repeat
+   across themes the key still separates them; if they change between fetches, runs
+   would be stored twice.
+7. **`lastChars`** labelled "final squad", **`cntRecruitUpgrade`** labelled
+   "promotions", **`tagList`** labelled "tags": meanings guessed.
+8. **Theme names** come from Skland (Simplified Chinese) in every language, like
+   operator names in the 衛戍 report.
+
+## Copy
+
+All new keys (`view.*`, `rogue.*`) were written in one pass for v1 and await the
+two-draft review. Terms to confirm there: ja 収集品 (collectibles; the JP wiki uses
+it), the English and Japanese names of 密文板 (shown as "Tablets (密文板)" and 密文板),
+"boss fights" for `cntBattleBoss`, and whether en/ja should show official theme names
+instead of Skland's Chinese ones.

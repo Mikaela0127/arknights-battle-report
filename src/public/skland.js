@@ -107,10 +107,27 @@ export async function credFromCode(code, { fetchImpl = globalThis.fetch.bind(glo
 
 const looksLikeSignatureProblem = message => /sign|签名|簽名|时间|時間|timestamp/i.test(String(message ?? ''))
 
+const SKLAND_USER_ID = /^[A-Za-z0-9_-]{1,64}$/
+const ROGUE_TOPIC = /^[A-Za-z][A-Za-z0-9_]{0,31}$/
+
+/**
+ * The Skland account id (not the game uid) in a user endpoint's data, or ''. Read from
+ * `teenager.userId` (/api/v1/user/teenager) or `user.id` (/api/v1/user/me).
+ */
+export function skUserIdFrom(data) {
+    for (const value of [data?.teenager?.userId, data?.user?.id, data?.user?.userId, data?.userId]) {
+        const text = typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? String(value)
+            : typeof value === 'string' ? value.trim() : ''
+        if (SKLAND_USER_ID.test(text)) return text
+    }
+    return ''
+}
+
 export function createClient(cred, { fetchImpl = globalThis.fetch.bind(globalThis), now = () => Date.now(), subtle } = {}) {
     if (!normalizeCred(cred) || normalizeCred(cred) !== cred) throw new SklandError('rejected', 'malformed Cred')
     let token = null
     let refreshing = null
+    let skUserId = '' // the Skland account id, once looked up; memory only, like the Cred
 
     async function send(path, { params, uid, withToken = '' } = {}) {
         const query = new URLSearchParams(params ?? {}).toString()
@@ -207,6 +224,33 @@ export function createClient(cred, { fetchImpl = globalThis.fetch.bind(globalThi
             // The query already names the season; drop only records that name another one.
             return data.records.filter(record => record && typeof record === 'object' &&
                 (record.activityId == null || record.activityId === '' || String(record.activityId) === seasonId))
+        },
+
+        /**
+         * The Skland account id that the Integrated Strategies endpoint takes as
+         * targetUserId. One lookup per client; /user/me is asked only when /user/teenager
+         * answers without an id or with a server error.
+         */
+        async userId() {
+            if (skUserId) return skUserId
+            let id = ''
+            try {
+                id = skUserIdFrom(await get('/api/v1/user/teenager'))
+            } catch (error) {
+                if (!(error instanceof SklandError) || error.kind !== 'server') throw error
+            }
+            if (!id) id = skUserIdFrom(await get('/api/v1/user/me'))
+            if (!id) throw new SklandError('server', 'userId missing')
+            skUserId = id
+            return id
+        },
+
+        /** One Integrated Strategies theme of a role: runs, career and the theme list. */
+        rogue(uid, userId, topicId) {
+            if (!ROGUE_TOPIC.test(String(topicId)) || !SKLAND_USER_ID.test(String(userId))) {
+                return Promise.reject(new SklandError('server', 'bad rogue query'))
+            }
+            return get('/api/v1/game/arknights/rogue', { uid, params: { uid, targetUserId: userId, topicId } })
         }
     }
 }

@@ -20,6 +20,17 @@ the browser (HMAC-SHA256 then MD5, `public/skland.js`).
 | `/api/v1/game/garrison/guide/history-log` | `records[]`: recent matches for a season | Match list, season statistics |
 | `/api/ms/game/arknights/garrison/info` | Base64 JSON `career` for a season | Career view |
 
+### Endpoints added for Integrated Strategies (集成战略, v1)
+
+Not used by the reference; from community notes, unverified on a live account. Rules
+and stored shape in `docs/rogue-report.md`.
+
+| Endpoint | What it returns | Used for |
+|---|---|---|
+| `/api/v1/user/teenager` | `teenager.userId`: the Skland account id (not the game uid) | `targetUserId` of the rogue call; memory only |
+| `/api/v1/user/me` | `user.id` | Fallback for the line above, only when it gives no id |
+| `/api/v1/game/arknights/rogue` | Per theme (`topicId`): `topics[]`, `career`, `history.records[]` and `favourRecords[]`, `itemInfo`, `userCharInfo`, `gameUserInfo`; per `uid` + `targetUserId` + `topicId` | Theme list, run archive, lifetime block |
+
 ### Per-match record (`history-log` → `records[]`)
 
 | Raw field | Meaning | Shown per match | Kept after it leaves the window |

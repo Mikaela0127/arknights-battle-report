@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac } from 'node:crypto'
-import { SKLAND_ORIGIN, SklandError, createClient, credFromCode, normalizeCred, readAccountToken, signHeaders } from '../public/skland.js'
+import { SKLAND_ORIGIN, SklandError, createClient, credFromCode, normalizeCred, readAccountToken, signHeaders, skUserIdFrom } from '../public/skland.js'
 
 // Independent reference: md5(hex(hmac-sha256(token, path + query + timestamp + profile)))
 function expectedSign(token, path, query, timestamp) {
@@ -156,4 +156,69 @@ test('readAccountToken takes the info page, not a bare string', () => {
     for (const bad of ['', token, `"${token}"`, cred, '{not json', '{"data":{"content":"short"}}', '{"data":{"content":"ab=cd0123456789xyzw"}}']) {
         assert.deepEqual(readAccountToken(bad), { error: 'format' }, bad)
     }
+})
+
+test('skUserIdFrom reads the Skland account id from either user endpoint', () => {
+    assert.equal(skUserIdFrom({ teenager: { userId: '1234567' } }), '1234567')
+    assert.equal(skUserIdFrom({ user: { id: 7654321 } }), '7654321')
+    assert.equal(skUserIdFrom({ teenager: { userId: '' }, user: { id: 'abc_9' } }), 'abc_9')
+    for (const bad of [null, {}, { teenager: { userId: 'a b' } }, { user: { id: -1 } }, { userId: 'x'.repeat(65) }]) assert.equal(skUserIdFrom(bad), '')
+})
+
+test('userId: one teenager lookup per client, cached', async () => {
+    const { fetchImpl, calls } = fakeSkland({
+        '/api/v1/auth/refresh': refreshOk,
+        '/api/v1/user/teenager': () => [200, { code: 0, data: { teenager: { userId: '555' } } }]
+    })
+    const client = createClient('c', { fetchImpl })
+    assert.equal(await client.userId(), '555')
+    assert.equal(await client.userId(), '555')
+    assert.equal(calls.filter(call => new URL(call.url).pathname === '/api/v1/user/teenager').length, 1)
+    assert.equal(calls.some(call => new URL(call.url).pathname === '/api/v1/user/me'), false)
+})
+
+test('userId: falls back to /user/me when teenager has no id, and fails without one', async () => {
+    const { fetchImpl } = fakeSkland({
+        '/api/v1/auth/refresh': refreshOk,
+        '/api/v1/user/teenager': () => [200, { code: 0, data: { teenager: {} } }],
+        '/api/v1/user/me': () => [200, { code: 0, data: { user: { id: '42' } } }]
+    })
+    assert.equal(await createClient('c', { fetchImpl }).userId(), '42')
+    const none = fakeSkland({
+        '/api/v1/auth/refresh': refreshOk,
+        '/api/v1/user/teenager': () => [200, { code: 1, message: 'x' }],
+        '/api/v1/user/me': () => [200, { code: 0, data: { user: {} } }]
+    })
+    await assert.rejects(createClient('c', { fetchImpl: none.fetchImpl }).userId(), error => error instanceof SklandError && error.kind === 'server')
+})
+
+test('userId: a rejected Cred is not masked by the fallback', async () => {
+    const { fetchImpl, calls } = fakeSkland({
+        '/api/v1/auth/refresh': refreshOk,
+        '/api/v1/user/teenager': () => [401, { code: 10002 }]
+    })
+    await assert.rejects(createClient('c', { fetchImpl }).userId(), error => error.kind === 'rejected')
+    assert.equal(calls.some(call => new URL(call.url).pathname === '/api/v1/user/me'), false)
+})
+
+test('rogue: signed query with game uid, Skland user id and theme; role header set', async () => {
+    const { fetchImpl, calls } = fakeSkland({
+        '/api/v1/auth/refresh': refreshOk,
+        '/api/v1/game/arknights/rogue': () => [200, { code: 0, data: { topics: [] } }]
+    })
+    const data = await createClient('c', { fetchImpl }).rogue('123', '555', 'rogue_4')
+    assert.deepEqual(data, { topics: [] })
+    const call = calls.at(-1)
+    const url = new URL(call.url)
+    assert.equal(url.search, '?uid=123&targetUserId=555&topicId=rogue_4')
+    assert.equal(call.init.headers['sk-game-role'], '1_123_0')
+    assert.equal(call.init.headers.sign, expectedSign('tok', '/api/v1/game/arknights/rogue', 'uid=123&targetUserId=555&topicId=rogue_4', call.init.headers.timestamp))
+})
+
+test('rogue: refuses a malformed theme or user id without a request', async () => {
+    const { fetchImpl, calls } = fakeSkland({})
+    const client = createClient('c', { fetchImpl })
+    await assert.rejects(client.rogue('123', '555', 'rogue 4&x=1'), error => error.kind === 'server')
+    await assert.rejects(client.rogue('123', '', 'rogue_4'), error => error.kind === 'server')
+    assert.equal(calls.length, 0)
 })

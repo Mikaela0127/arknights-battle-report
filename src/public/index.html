@@ -244,6 +244,34 @@
 </div>
 
 <main>
+    <div class="view-switch slider" id="view-switch" role="tablist" data-i18n-label="view.label">
+        <button type="button" role="tab" id="view-stronghold" data-view="stronghold" aria-controls="welcome report matches" data-i18n="view.stronghold"></button>
+        <button type="button" role="tab" id="view-rogue" data-view="rogue" aria-controls="rogue" data-i18n="view.rogue"></button>
+    </div>
+
+    <section id="rogue" class="card" role="tabpanel" aria-labelledby="view-rogue" hidden>
+        <div class="section-head">
+            <h2 data-i18n="rogue.heading"></h2>
+            <p id="rogue-role-filter" hidden>
+                <label for="rogue-role" data-i18n="matches.role"></label>
+                <select id="rogue-role"></select>
+            </p>
+        </div>
+        <p class="note" data-i18n="rogue.intro"></p>
+        <div class="row">
+            <button type="button" id="rogue-update" data-i18n="rogue.update" hidden></button>
+            <button type="button" id="rogue-bind" popovertarget="account-menu" data-i18n="account.bind"></button>
+            <span class="status" id="rogue-status" role="status"></span>
+        </div>
+        <p class="error" id="rogue-error" role="alert" hidden></p>
+        <p class="note" id="rogue-empty" hidden></p>
+        <div id="rogue-report" class="rogue-report"></div>
+        <div class="row rogue-foot">
+            <span class="note" data-i18n="rogue.localOnly"></span>
+            <button type="button" class="danger" id="rogue-clear" data-i18n="rogue.clear"></button>
+        </div>
+    </section>
+
     <section id="welcome" class="card welcome" hidden>
         <h2 data-i18n="welcome.heading"></h2>
         <p data-i18n="app.tagline"></p>
