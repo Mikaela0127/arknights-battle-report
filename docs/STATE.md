@@ -5,15 +5,11 @@
   report with radar and play style (`docs/report-design.md`), themes, match cards.
 - Release: every push to main touching `src/` deploys (signed GHCR image, `deploy/update.sh`).
   Server facts only in the local ops log.
-- Live since 2026-12-13 (run 49140795431): GitHub link in the header, pick a stored role
-  to update it, recovery-code backups (`src/public/vault.js`, `src/vault-store.js`,
-  `/api/vault`; "Recovery-code backup as built" in `docs/accounts-and-data.md`).
-- Live since 2026-12-13 (run 49165720193): anonymous calibration upload + consent card
-  (`src/public/calibration.js`, `src/calibration-*.js`, `/api/calibration`; schema 1 in
-  `docs/accounts-and-data.md` §8). Enabled on the server (CALIBRATION_DIR on the /data
-  volume); 4 rows on 2026-12-14.
-- Live since 2026-12-14 (run 49186989108): 3D entry animation (`src/public/intro.js`, `#intro` in
-  `index.html`; dark scene, blueprint palette in light) and a tactical art pass in `styles.css`.
+- Live: recovery-code backups and the anonymous calibration upload (2026-12-13; see
+  `docs/accounts-and-data.md`, 4 rows on 2026-12-14), the 3D entry animation and art pass
+  (run 49186989108), play style v2 (run 49194965662, `docs/play-style-v2.md`).
+- Branch `design/site-controls` (not merged): restores the shape scale and translucency taken
+  from the owner's site (the art pass had set all radii to 6/4/3px); draft `docs/design-system.md`.
 - Live since 2026-12-14 (run 49194965662): play style v2 (`docs/play-style-v2.md`):
   `playStyle()` in `report-core.js`, reword button, stamps on the card and share image, `style.*` copy.
 - 2026-12-14: widening to a comprehensive Arknights report (folder renamed from
@@ -21,6 +17,7 @@
   (`rogue-report`); not merged.
 
 ## Next step
+- Owner approves the design branch → mark `docs/design-system.md` approved, merge into main.
 - 集成戰略 v1: finish on its branch (`docs/rogue-report.md` there), then owner review and merge.
 - At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
 
@@ -32,8 +29,9 @@
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
 - Whether to rename the GitHub repo, image and site title (server pulls by image name).
+- Approval of the design branch; any major visual change needs it (`docs/design-system.md`).
 
 ## Last verified
 - 2026-12-14: `(cd src && npm test)` 132/132; run 49300107498 passed; live `report-core.js` has `[394, 0]`.
-- 2026-12-14: run 49194965662 (play style v2); preview: title, reword, stamps, share image,
-  en/ja copy. 區, nation titles and three stamps checked by unit tests only.
+- Design branch: 132/132; preview `docker build -t arknights-battle-report:design src`, port 3002:
+  light, dark, 375 px, Data menu; computed radii match the token table.
