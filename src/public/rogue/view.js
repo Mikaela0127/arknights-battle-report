@@ -2,7 +2,7 @@
 // no style attributes in markup (the CSP allows none): presentation comes from classes
 // in ../styles.css and rogue.css. Text from Skland goes in through text nodes only.
 import { attachSlider } from '../slider.js'
-import { byNewest, careerFigures, fielded, itemNames, itemPictures, plainText, readRun, rogueFields, topicOrder, topicStats } from './core.js'
+import { byNewest, careerFigures, fielded, itemNames, itemPicture, itemPictures, plainText, readRun, rogueFields, topicOrder, topicStats } from './core.js'
 
 function el(tag, className, ...children) {
     const node = document.createElement(tag)
@@ -218,10 +218,10 @@ function summaryLine(parts) {
 function runDetails(run, relics, t, integer) {
     const section = (label, content) => el('div', 'run-detail', el('h4', '', label), content)
     const words = items => el('p', '', items.join(' · '))
-    // Collectibles as chips, with Skland's picture where its itemInfo has one.
+    // Collectibles as chips, with Skland's picture where its itemInfo has one, else the CDN's.
     const items = entries => el('div', 'relic-list', ...entries.map(({ id, count }) => {
         const name = relics.names.get(id) ?? id
-        const chip = el('span', 'relic', picture(relics.pictures.get(id), 'relic-icon'),
+        const chip = el('span', 'relic', picture(relics.pictures.get(id) || itemPicture(id), 'relic-icon'),
             el('span', '', count > 1 ? `${name} ×${integer.format(count)}` : name))
         chip.title = name
         return chip
