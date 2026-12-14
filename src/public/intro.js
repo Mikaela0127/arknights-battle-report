@@ -40,6 +40,8 @@
 
     // The run in progress, so a new play() can end it first.
     let stopCurrent = null
+    // Removes the page's rise-in class; shared, so an older run cannot cut a newer one short.
+    let revealTimer = 0
 
     // Resets the overlay to its starting pose (hidden) instead of removing it, so it
     // can play again. Whatever happens, the page is never left locked.
@@ -50,6 +52,7 @@
         if (!board) { release(); return }
         release()
         overlay.classList.remove('run', 'leave')
+        clearTimeout(revealTimer)
         root.classList.remove('intro-reveal')
         buildBoard(board)
         // Restyle once without the attribute, so the CSS fail-safe timer restarts too.
@@ -76,13 +79,24 @@
             overlay.classList.add('leave')
             // The page rises into place as the view opens.
             root.classList.add('intro-reveal')
-            setTimeout(() => root.classList.remove('intro-reveal'), LEAVE_MS + 1200)
+            clearTimeout(revealTimer)
+            revealTimer = setTimeout(() => root.classList.remove('intro-reveal'), LEAVE_MS + 1200)
             later(stop, LEAVE_MS)
+        }
+        // A key that skips must not also press the focused control: after a theme switch
+        // focus is still on the theme button, and Enter or Space would switch back.
+        const skipByKey = event => {
+            if (event.key === 'Enter' || event.key === ' ') event.preventDefault()
+            // Space presses a button on keyup.
+            if (event.key === ' ' && !event.repeat) {
+                addEventListener('keyup', up => { if (up.key === ' ') up.preventDefault() }, { once: true, capture: true })
+            }
+            leave()
         }
         later(stop, SAFETY_MS)
         // Any press skips: the page behind is already usable.
         overlay.addEventListener('pointerdown', leave, { signal: listeners.signal })
-        addEventListener('keydown', leave, { signal: listeners.signal })
+        addEventListener('keydown', skipByKey, { signal: listeners.signal })
 
         // Two frames, so the starting pose is painted before the transitions run.
         requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -106,7 +120,13 @@
     try { seen = sessionStorage.getItem(KEY) === '1' } catch { /* storage blocked: play */ }
     // A tab opened in the background would hold the scroll lock unseen: skip there too.
     if (seen || document.hidden || reducedMotion()) return
-    // Set before the first paint, so the page never flashes before the overlay.
+    // Set before the first paint, so the page never flashes before the overlay. If the
+    // document is slow to parse, the scroll lock still lifts when the fail-safe fires,
+    // and the intro is then skipped.
     root.dataset.intro = 'play'
-    whenReady(safePlay)
+    const early = setTimeout(release, SAFETY_MS)
+    whenReady(() => {
+        clearTimeout(early)
+        if (root.dataset.intro === 'play') safePlay()
+    })
 })()

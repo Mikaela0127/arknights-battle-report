@@ -6,7 +6,7 @@
 - Release: every push to main touching `src/` deploys (signed GHCR image, `deploy/update.sh`).
   Server facts only in the local ops log.
 - Live: backups, anonymous calibration upload, 3D entry animation, play style v2.
-- Design locked 2026-12-14 (`docs/design-system.md`, owner-approved). On main, not pushed.
+- Design locked 2026-12-14 (`docs/design-system.md`, owner-approved); live since run 49306705017.
 - 集成戰略 v1 on branch `rogue-report` (`docs/rogue-report.md`): an independent site, same
   image with `SITE=rogue` (`src/public/rogue/`), linked both ways via `PEER_URL`. Owner
   ran it once on a live account. Login lock fixes on both pages. Main merged in.
