@@ -9,8 +9,8 @@
   `docs/accounts-and-data.md`, 4 rows on 2026-12-14), the 3D entry animation and art pass
   (run 49186989108), play style v2 (run 49194965662, `docs/play-style-v2.md`).
 - Branch `design/site-controls` (not merged): restores the shape scale and translucency taken
-  from the owner's site (the art pass had set all radii to 6/4/3px), fluorescent green in the
-  light theme too; draft `docs/design-system.md`.
+  from the owner's site (the art pass had set all radii to 6/4/3px), a mint accent in light,
+  intro replays on theme switch; draft `docs/design-system.md`.
 - Live since 2026-12-14 (run 49194965662): play style v2 (`docs/play-style-v2.md`):
   `playStyle()` in `report-core.js`, reword button, stamps on the card and share image, `style.*` copy.
 - 2026-12-14: widening to a comprehensive Arknights report (folder renamed from

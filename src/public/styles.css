@@ -13,16 +13,16 @@
     --text: #17201d;
     --muted: #56625e;
     --line: #d6ddda;
-    /* Fluorescent green as in the dark theme (owner, 2026-12-14). It fills; text and
-       thin lines in the accent hue use the deeper --accent-strong, since the
-       fluorescent green on white is too faint to read. */
-    --accent: #00ffc4;
-    --accent-strong: #006a52;
+    /* A bright mint of the dark theme's fluorescent hue (owner, 2026-12-14: not as loud
+       as #00ffc4, not dark either). It fills; text and thin lines in the accent hue use
+       --accent-strong, since a light green on white is too faint to read. */
+    --accent: #3cdcb0;
+    --accent-strong: #00775b;
     --accent-text: #092920;
-    --accent-soft: #d4fff4;
-    --radar-fill: 0.5;
+    --accent-soft: #dcf7ef;
+    --radar-fill: 0.42;
     --control: #e3e8e6;
-    --control-selected: #b8fdeb;
+    --control-selected: #cdf3e7;
     --control-shadow: 0 1px 4px rgb(0 70 54 / 0.12);
     --focus: rgb(0 122 94 / 0.24);
     --glass: rgb(238 241 240 / 0.95);
@@ -30,7 +30,7 @@
     --shadow: 0 16px 40px rgb(16 40 33 / 0.14);
     --danger: #b42318;
     --win: #007a5e;
-    --win-band: #d4fff4;
+    --win-band: #dcf7ef;
     --loss: #c0392b;
     --loss-band: #f8e3e0;
     --code: #eaeeec;
@@ -481,9 +481,9 @@ html[data-intro="play"] .intro {
     /* Fail-safe: gone after 7 s even if intro.js stops early. */
     animation: intro-failsafe 0.4s ease 7s forwards;
 }
-/* Light theme: a blueprint on pale paper, ink-green markers with a softer glow. */
+/* Light theme: a blueprint on pale paper, mint markers with a softer glow. */
 html[data-theme="light"][data-intro="play"] .intro {
-    --ia: #007a5e; --ia-rgb: 0 122 94; --ia-glow: rgb(0 122 94 / 0.28);
+    --ia: #1fae86; --ia-rgb: 31 174 134; --ia-glow: rgb(31 174 134 / 0.3);
     --face-rgb: 16 56 46; --il: rgb(16 56 46 / 0.16); --ink: #14201c;
     --ibg: radial-gradient(ellipse 70% 60% at 50% 58%, #ffffff 0%, #eef2f1 55%, #dde5e2 100%);
 }

@@ -23,21 +23,24 @@ mikaela79.com (`Mikaela0127.github.io`, `src/styles/global.css`).
 Colours, fonts and the game trim are this project's own:
 - the fluorescent green accent `#00ffc4` with dark grey in dark mode, chosen by the
   owner on 2026-12-12 after the official colours; since 2026-12-14 the light theme uses
-  the same fluorescent green (owner's request);
+  a bright mint of the same hue, `#3cdcb0` (the owner found `#00ffc4` too loud on white
+  and the old `#007a5e` too dark);
 - the tactical trim, requested by the owner on 2026-12-13.
 
 ## Colour roles
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--accent` | `#00ffc4` | `#00ffc4` | fills: primary buttons, chart marks, calendar cells, trim |
+| `--accent` | `#3cdcb0` | `#00ffc4` | fills: primary buttons, chart marks, calendar cells, trim |
 | `--accent-text` | `#092920` | `#092920` | text on an `--accent` fill |
-| `--accent-strong` | `#006a52` | `#00ffc4` | text and thin lines in the accent hue |
-| `--accent-soft`, `--control-selected` | fluorescent tints | dark green tints | secondary buttons, badges, the segmented-control selection |
+| `--accent-strong` | `#00775b` | `#00ffc4` | text and thin lines in the accent hue |
+| `--accent-soft`, `--control-selected` | `#dcf7ef`, `#cdf3e7` | dark green tints | secondary buttons, badges, the segmented-control selection |
 
-- Never set text in `--accent` on a light surface: fluorescent green on white is about
-  1.3:1. Accent-coloured text uses `--accent-strong`, which reads at 4.5:1 or better.
-- The entry animation's light palette keeps its own ink green (`--ia`).
+- Never set text in `--accent` on a light surface: a light green on white is under 2:1.
+  Accent-coloured text uses `--accent-strong`, which reads at 4.5:1 or better on every
+  light surface and tint above.
+- The entry animation's light palette uses a slightly deeper mint (`--ia: #1fae86`) so
+  its markers hold up against the pale board.
 
 ## Shape scale
 
@@ -98,7 +101,9 @@ Allowed and drawn only from theme tokens:
 - the accent edge on tiles;
 - the hatch on result bands;
 - the radar glow in dark mode;
-- the 3D entry animation.
+- the 3D entry animation: once per tab on load, and again as the transition after every
+  theme switch (owner, 2026-12-14). Any key or press skips it; reduced motion turns it
+  off.
 
 Trim decorates surfaces; it never changes their shape or translucency.
 
