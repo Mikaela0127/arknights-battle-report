@@ -25,7 +25,7 @@
 - At 7 uploads: pipe calibration.json into `node src/calibration-anchors.js`, copy into `ANCHORS`.
 
 ## Known broken / left alone
-- Anchors: 4-upload blend pushed (run 49300107498, live unchecked); Activity still one player.
+- Anchors: 4-upload blend live (run 49300107498); Activity anchors still from one player.
 - Images unseen with real metadata (hosts: bbs/web.hycdn.cn); ja alliance terms unverified.
 - No grid month labels; B服 untested; `grid.*` strings await text review; backup blobs unpadded.
 
@@ -34,6 +34,6 @@
 - Whether to rename the GitHub repo, image and site title (server pulls by image name).
 
 ## Last verified
-- 2026-12-14: `(cd src && npm test)` 127/127; run 49194965662 passed; live `report-core.js`
-  has `playStyle`; preview: title, reword, stamps, share image, en/ja copy. 區, nation titles
-  and three stamps checked by unit tests only.
+- 2026-12-14: `(cd src && npm test)` 132/132; run 49300107498 passed; live `report-core.js` has `[394, 0]`.
+- 2026-12-14: run 49194965662 (play style v2); preview: title, reword, stamps, share image,
+  en/ja copy. 區, nation titles and three stamps checked by unit tests only.
