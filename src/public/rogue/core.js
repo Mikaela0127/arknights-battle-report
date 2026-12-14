@@ -218,6 +218,37 @@ export async function collectRogue(client, uid, {
 
 // ---------- reading a stored run ----------
 
+const MAX_RICH_TEXT = 20_000 // a real summary is under 1,000 characters
+
+/**
+ * Text Skland sends as rich text: a JSON list of pieces such as
+ * [{ "type": "text", "content": "...", "color": "#FFFFFF73" }, { ..., "fontSize": 500 }],
+ * or plain text. Returns [{ text, strong }]: strong for the pieces Skland highlights
+ * (a size or a colour other than the plain white). Never HTML: callers add text nodes.
+ */
+export function richText(value) {
+    if (typeof value !== 'string') return []
+    const source = value.slice(0, MAX_RICH_TEXT).trim()
+    if (!source) return []
+    if (source.startsWith('[')) {
+        let parts = null
+        try { parts = JSON.parse(source) } catch { /* plain text that starts with [ */ }
+        if (Array.isArray(parts)) {
+            return parts.filter(isObject)
+                .map(part => ({
+                    text: typeof part.content === 'string' ? part.content.replace(/\s+/g, ' ') : '',
+                    strong: part.fontSize != null || (typeof part.color === 'string' && !/^#ffffff/i.test(part.color))
+                }))
+                .filter(part => part.text) // a lone space between pieces stays
+        }
+    }
+    return [{ text: source.replace(/\s+/g, ' '), strong: false }]
+}
+
+/** The pieces of richText() as one line of plain text. */
+export const plainText = parts => parts.map(part => part.text).join('').replace(/\s+/g, ' ').trim()
+
+
 function operator(value) {
     if (!isObject(value)) return null
     const id = idOf(value.id) ?? idOf(value.charId)
@@ -256,7 +287,7 @@ export function readRun(stored) {
         start,
         end: end ?? stored?.endTs ?? start,
         seconds: start !== null && end !== null && end >= start ? Math.round((end - start) / 1000) : null,
-        ending: text(raw.endingText),
+        summary: richText(raw.endingText),
         lastStage: text(raw.lastStage),
         seed: text(raw.seed),
         band: bandId || bandName ? { id: bandId ?? bandName, name: bandName || bandId } : null,
@@ -296,16 +327,23 @@ export const fielded = run => run.troop ?? run.init
 
 /**
  * Figures over the runs of one theme (readRun output): counts and success rate, the
- * highest difficulty cleared, endings reached, favourite squads, most-used operators and
- * averages. Each average says how many runs it rests on.
+ * highest difficulty cleared, runs per difficulty, favourite squads, most-used operators
+ * and averages. Each average says how many runs it rests on.
  */
 export function topicStats(runs, { squadLimit = 3, operatorLimit = 8 } = {}) {
     const known = runs.filter(run => run.success !== null)
     const wins = known.filter(run => run.success)
-    const grades = wins.map(run => run.grade).filter(grade => grade !== null)
+    const cleared = wins.map(run => run.grade).filter(grade => grade !== null)
 
-    const endings = new Map()
-    for (const run of wins) if (run.ending) endings.set(run.ending, (endings.get(run.ending) ?? 0) + 1)
+    const grades = new Map()
+    for (const run of runs) {
+        if (run.grade === null) continue
+        const entry = grades.get(run.grade) ?? { grade: run.grade, n: 0, wins: 0, known: 0 }
+        entry.n++
+        if (run.success !== null) entry.known++
+        if (run.success) entry.wins++
+        grades.set(run.grade, entry)
+    }
 
     const squads = new Map()
     for (const run of runs) {
@@ -338,9 +376,9 @@ export function topicStats(runs, { squadLimit = 3, operatorLimit = 8 } = {}) {
         known: known.length,
         wins: wins.length,
         rate: known.length ? wins.length / known.length : null,
-        bestGrade: grades.length ? Math.max(...grades) : null,
+        bestGrade: cleared.length ? Math.max(...cleared) : null,
         bestScore: runs.reduce((best, run) => (run.score !== null && (best === null || run.score > best) ? run.score : best), null),
-        endings: [...endings].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || order(a.name, b.name)),
+        grades: [...grades.values()].sort((a, b) => b.grade - a.grade),
         squads: top(squads, squadLimit),
         operators: top(ops, operatorLimit),
         opSample,

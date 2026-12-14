@@ -7,25 +7,24 @@
 - Live since 2026-12-13/14: recovery-code backups, anonymous calibration upload, 3D entry
   animation, play style v2 (`docs/play-style-v2.md`). Details in git history.
 - 2026-12-14: widening to a comprehensive Arknights report (folder renamed).
-- 集成戰略 report v1 built on its own branch (`docs/rogue-report.md`):
-  report switch, `userId()` + `rogue()` in `skland.js`, `rogue-core.js` (tested),
-  `rogue-db.js` (own IndexedDB `arknights-rogue`), `rogue-view.js`, `rogue-page.js`.
-  Not merged, not pushed; checked on synthetic runs only.
+- 集成戰略 v1 on its own branch (`docs/rogue-report.md`): a separate site at `/rogue/`
+  (`src/public/rogue/`), linked from the Stronghold header, which is otherwise unchanged.
+  Owner ran it once on a live account; `endingText` is rich text, now parsed. Not merged.
 
 ## Next step
-- Owner reviews the branch: `git diff main...HEAD` (code in `src/public/rogue-*.js`).
-- Real-schema check: `docker build -t arknights-battle-report:dev src`, start preview
-  `battle-report-dev`, log in, press Update on 集成戰略, copy "Fields received"; compare
-  with "Unverified" in `docs/rogue-report.md`.
-- Two-draft text review of `view.*` and `rogue.*` in `src/public/strings.js` (terms to
-  confirm: "Copy" in `docs/rogue-report.md`).
+- Owner reviews the branch: `git diff main...HEAD` (code in `src/public/rogue/`).
+- Real-schema check: build the image, start preview `battle-report-dev`, open
+  `http://localhost:3001/rogue/`, log in, Update, copy "Fields received"; compare with
+  "Unverified" in `docs/rogue-report.md`.
+- Two-draft text review of `src/public/rogue/strings.js` and `site.rogue`.
 
 ## Known broken / left alone
-- Anchors calibrated on one player only; recheck when more data exists.
-- Images unseen with real metadata (hosts: bbs/web.hycdn.cn); ja alliance terms unverified.
+- Anchors calibrated on one player only; images unseen with real metadata; ja alliance terms unverified.
 - No grid month labels; B服 untested; `grid.*` strings await text review; backup blobs unpadded.
 - Offline anchor script with the early-anchor blend not written (`docs/accounts-and-data.md` §8).
 - 集成戰略 runs are not in JSON export, backups or calibration yet (owner decision).
+- Stronghold `app.js` (left alone on purpose): a failed QR login leaves the Cred and token
+  buttons disabled; unbinding during "Clear" unlocks early. Fixed in `rogue/app.js` only.
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
@@ -34,6 +33,7 @@
   review it as high-risk (new Cred-signed requests).
 
 ## Last verified
-- 2026-12-14 (branch): `(cd src && npm test)` → 152/152. Then `docker build -t
-  arknights-battle-report:dev src` + preview `battle-report-dev` with synthetic runs and a
-  stubbed Skland: 6 themes read in order, four languages, both themes, 375 px, 衛戍 unchanged.
+- 2026-12-14 (branch): `(cd src && npm test)` → 158/158. Then `docker build -t
+  arknights-battle-report:dev src` + preview `battle-report-dev` at `/rogue/` with synthetic
+  runs and a stubbed Skland: bind, update, unbind mid-update, failed QR, four languages,
+  dark, 375 px; `/` intact.

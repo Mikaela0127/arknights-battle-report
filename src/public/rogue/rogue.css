@@ -1,0 +1,37 @@
+/* Integrated Strategies (集成战略) site. The shared ../styles.css gives the header, menus,
+   cards, tiles and match cards; this file adds only what the run report needs. */
+
+.rogue-report { display: grid; gap: 14px; margin-top: 8px; }
+.rogue-report > * { margin: 0; }
+.topic-switch { display: flex; flex-wrap: wrap; }
+.topic-switch > button { padding: 5px 12px; display: inline-flex; align-items: baseline; gap: 6px; }
+.topic-switch > button.empty { color: color-mix(in srgb, var(--muted) 75%, transparent); }
+.topic-count { font-size: 0.72rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.topic-title { font-size: 1.1rem; }
+.rogue-report .tiles { margin: 0; }
+.rogue-report .most { margin: 0; }
+.rogue-career > summary { cursor: pointer; }
+.rogue-career > summary h3 { display: inline; }
+.rogue-career[open] > summary { margin-bottom: 4px; }
+.career-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 18px; margin: 8px 0; }
+.career-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.career-row dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; }
+.career-row dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.career-key { font-size: 0.72rem; color: var(--muted); overflow-wrap: anywhere; }
+.rogue-runs h3 { margin: 0 0 4px; }
+.run-score { display: flex; align-items: baseline; gap: 6px; }
+.run-score .rounds-number { font-size: 1.8rem; }
+.run-squad { font-size: 0.9rem; }
+.run-star { font-size: 0.8rem; padding: 0 6px; border: 1px solid currentColor; border-radius: var(--radius-s); }
+/* Skland's sentence about the run: the plain pieces muted, the highlighted ones in the text colour. */
+.run-summary { margin: 0; color: var(--muted); line-height: 1.6; }
+.run-summary strong { color: var(--text); font-weight: 600; }
+.run-counts { margin: 0; }
+.op-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.op-chip { display: inline-flex; align-items: baseline; gap: 4px; font-size: 0.8rem; padding: 1px 8px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--card); }
+.op-chip.top { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
+.op-elite { font-size: 0.68rem; font-weight: 700; color: var(--muted); }
+.run-details > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; width: fit-content; }
+.run-detail h4 { margin: 8px 0 2px; font-size: 0.85rem; }
+.run-detail > p { margin: 0; font-size: 0.85rem; }
+.rogue-foot { justify-content: space-between; margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }

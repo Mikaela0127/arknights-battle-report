@@ -1,8 +1,8 @@
-// Draws the Integrated Strategies (集成战略) report from rogue-core.js figures. DOM only;
+// Draws the Integrated Strategies (集成战略) report from core.js figures. DOM only;
 // no style attributes in markup (the CSP allows none): presentation comes from classes
-// in styles.css. Text from Skland goes in through text nodes only.
-import { attachSlider } from './slider.js'
-import { byNewest, careerFigures, fielded, itemNames, readRun, rogueFields, topicOrder, topicStats } from './rogue-core.js'
+// in ../styles.css and rogue.css. Text from Skland goes in through text nodes only.
+import { attachSlider } from '../slider.js'
+import { byNewest, careerFigures, fielded, itemNames, plainText, readRun, rogueFields, topicOrder, topicStats } from './core.js'
 
 function el(tag, className, ...children) {
     const node = document.createElement(tag)
@@ -115,7 +115,9 @@ function lists(stats, { t, integer, percent }) {
     const runsText = item => t('rogue.runs', { n: integer.format(item.n) })
     return el('div', 'report-block most',
         el('div', 'most-grid',
-            column(t('rogue.endings'), stats.endings, item => item.name, runsText, t('rogue.endingsNone')),
+            column(t('rogue.grades'), stats.grades, item => t('rogue.grade', { n: integer.format(item.grade) }),
+                item => [runsText(item), item.known ? t('rogue.tile.rate', { rate: percent.format(item.wins / item.known) }) : null].filter(Boolean).join(' · '),
+                t('rogue.none')),
             column(t('rogue.squads'), stats.squads, item => item.name,
                 item => [runsText(item), item.known ? t('rogue.tile.rate', { rate: percent.format(item.wins / item.known) }) : null].filter(Boolean).join(' · '),
                 t('rogue.none')),
@@ -174,11 +176,18 @@ function runCard(run, relicNames, { t, language, integer }) {
         ['boss', run.counts.boss], ['relics', run.counts.relics], ['upgrades', run.counts.upgrades]
     ].filter(([, value]) => value !== null).map(([key, value]) => t(`rogue.count.${key}`, { n: integer.format(value) }))
     const main = el('div', 'match-main',
-        run.ending ? el('p', 'run-ending', run.ending) : null,
+        run.summary.length ? summaryLine(run.summary) : null,
         operatorChips(fielded(run), t),
         countText.length ? el('p', 'note run-counts', countText.join(' · ')) : null,
         runDetails(run, relicNames, t, integer))
     return el('article', `match-card run-card ${result}`, band, el('div', 'match-body', side, main))
+}
+
+/** Skland's own sentence about the run; its highlighted pieces in bold. Text nodes only. */
+function summaryLine(parts) {
+    const line = el('p', 'run-summary', ...parts.map(part => (part.strong ? el('strong', '', part.text) : part.text)))
+    line.title = plainText(parts)
+    return line
 }
 
 function runDetails(run, relicNames, t, integer) {
@@ -206,7 +215,7 @@ function runList(runs, info, { limit, t, language, integer, onShowAll }) {
     const block = el('div', 'rogue-runs', el('h3', '', t('rogue.list')),
         el('div', 'match-list', ...shown.map(run => runCard(run, relicNames, { t, language, integer }))))
     if (shown.length < runs.length) {
-        const more = el('button', 'secondary', t('matches.showAll'))
+        const more = el('button', 'secondary', t('rogue.showAll'))
         more.type = 'button'
         more.addEventListener('click', onShowAll)
         block.append(el('p', 'note', t('rogue.limited', { shown: integer.format(shown.length), n: integer.format(runs.length) })), more)

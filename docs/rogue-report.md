@@ -1,25 +1,33 @@
 # Integrated Strategies (集成战略) report: v1
 
-Status: 2026-12-14, v1 on its own branch, not merged. Built and
-checked against synthetic runs only: no field below has been seen on a live account.
+Status: 2026-12-14, v1 on its own branch, not merged. The owner ran the first version
+on a live account: the rogue endpoint answered and runs were stored, and `endingText`
+turned out to be rich text (a JSON list of styled pieces). Other fields are still
+unchecked; see "Unverified".
 
 ## What v1 does
 
-- A switch at the top of the page chooses 衛戍協議 or 集成戰略. The 衛戍 sections are
-  only hidden (`main[data-view="rogue"]`), so their code and rendering are unchanged.
-  The choice is remembered (`abr.view`).
+- A site of its own at `/rogue/`, in the Stronghold page's style. The two pages link
+  to each other from the header; the Stronghold page is otherwise unchanged (owner's
+  decision, 2026-12-14, after a first version put both behind one switch).
+- Login works as on the Stronghold page (paste a Cred, QR code, official-site token),
+  through the same relay; the Cred stays in this page's memory. Binding reads only the
+  role list. Logins are not shared between the two pages.
 - With a bound account, "Update" reads every theme once, then the report shows one
-  theme at a time: tiles, endings, squads, operators, the lifetime block from Skland,
-  the run list with details, and a "Fields received" panel.
-- Runs are kept in a separate IndexedDB database, `arknights-rogue`. The Stronghold
-  Protocol database (`arknights-battle-report`) is not upgraded or touched.
+  theme at a time: tiles, runs per difficulty, squads, operators, the lifetime block
+  from Skland, the run list with details, and a "Fields received" panel.
+- Runs are kept in a separate IndexedDB database, `arknights-rogue` (version 2 adds a
+  `roles` store; the upgrade keeps stored runs). The Stronghold Protocol database
+  (`arknights-battle-report`) is not upgraded or touched.
 - Not in v1: JSON export and import, recovery-code backup, calibration upload, share
   image, play-style text. Each changes a format or a server contract and needs its own
   decision. The page says the runs are kept in this browser only.
 
-Code: `src/public/rogue-core.js` (pure rules, tested in `src/test/rogue-core.test.js`),
-`rogue-db.js` (IndexedDB), `rogue-view.js` (DOM), `rogue-page.js` (switch, update,
-wiring), new methods `userId()` and `rogue()` in `skland.js`.
+Code in `src/public/rogue/`: `core.js` (pure rules, tested in
+`src/test/rogue-core.test.js`), `db.js` (IndexedDB), `view.js` (DOM), `app.js` (login,
+update, wiring; the login part is a copy of the Stronghold page's), `strings.js` (this
+site's text, falling back to `../strings.js`), `index.html`, `rogue.css`. Shared:
+`userId()` and `rogue()` in `skland.js`, `styles.css`, `theme.js`, `i18n.js`.
 
 ## Requests
 
@@ -38,8 +46,8 @@ All signed by the existing `get()` in `skland.js` and sent only to `zonai.skland
   once. At most 12 themes are read from a list.
 - A theme that fails with a server error is skipped and counted in the status line. A
   rejected Cred, a network failure or a clock (signature) error stops the update.
-- The update takes the page's busy lock, so it never runs beside a 衛戍 sync, import,
-  clear or backup. Unbinding stops it before its next request.
+- The update takes the page's busy lock, so it never runs beside a login or a delete
+  on the same page. Unbinding stops it before its next request.
 
 ## Stored data
 
@@ -62,7 +70,10 @@ All signed by the existing `get()` in `skland.js` and sent only to `zonai.skland
 `{ topic {id, name, pic}, topics[], selected, career, history (no records), itemInfo,
 responseKeys, fetchedAt }`. `gameUserInfo` and `userCharInfo` are not kept.
 
-## Report rules (`rogue-core.js`)
+`roles` store, key `uid`: `{ uid, name, channel }` of the bound account, so the role
+list keeps names after the Cred is gone.
+
+## Report rules (`rogue/core.js`)
 
 - Unknown is never zero: a missing or malformed field reads as `null`, and averages
   say how many runs they rest on.
@@ -70,7 +81,11 @@ responseKeys, fetchedAt }`. `gameUserInfo` and `userCharInfo` are not kept.
   out of the success rate.
 - Highest difficulty cleared: the largest `modeGrade` among successful runs. Skland's
   own `career.clearInfo.difficulty` is shown separately in the lifetime block.
-- Endings reached: `endingText` of successful runs, counted.
+- Runs per difficulty: every `modeGrade`, highest first, with its clear rate.
+- Run summary: `endingText` is Skland's sentence about the run as a JSON list of
+  pieces (`{type, content, color, fontSize}`). It is shown as text with the pieces
+  that carry a size or a non-white colour in bold; plain text is shown as it is. It
+  is never inserted as HTML.
 - Favourite squads: `band.id` counted over all runs, with success rate.
 - Most-used operators: `troopChars` (else `initChars`), each operator once per run.
 - Averages: score, run time (`endTs - startTs`, seconds or milliseconds accepted),
@@ -84,7 +99,7 @@ responseKeys, fetchedAt }`. `gameUserInfo` and `userCharInfo` are not kept.
 
 ## Unverified (check on a live account)
 
-1. **Every field shape.** The schema comes from community notes
+1. **Every other field shape.** The schema comes from community notes
    (FrostN0v0/nonebot-plugin-skland, ProbiusOfficial/Skland_API). The "Fields
    received" panel lists field names only, never values, so the owner can copy it and
    compare without sharing data.
@@ -104,8 +119,9 @@ responseKeys, fetchedAt }`. `gameUserInfo` and `userCharInfo` are not kept.
 
 ## Copy
 
-All new keys (`view.*`, `rogue.*`) were written in one pass for v1 and await the
-two-draft review. Terms to confirm there: ja 収集品 (collectibles; the JP wiki uses
+This site's text (`src/public/rogue/strings.js`: `rogue.*` and the keys it overrides,
+such as `app.title`, `bind.intro`) and the Stronghold header link `site.rogue` were
+written in one pass for v1 and await the two-draft review. Terms to confirm there: ja 収集品 (collectibles; the JP wiki uses
 it), the English and Japanese names of 密文板 (shown as "Tablets (密文板)" and 密文板),
 "boss fights" for `cntBattleBoss`, and whether en/ja should show official theme names
 instead of Skland's Chinese ones.

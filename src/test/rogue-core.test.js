@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
     BOOTSTRAP_TOPIC, byNewest, careerFigures, collectRogue, fielded, flag, idOf, itemNames, mergeRun, newerTopicInfo, num,
-    parseTopics, readRun, rogueFields, runTopicHint, runsFromResponse, toStoredRun, topicInfoFrom, topicOrder, topicStats,
-    tsMs, validTopicId
-} from '../public/rogue-core.js'
+    parseTopics, plainText, readRun, richText, rogueFields, runTopicHint, runsFromResponse, toStoredRun, topicInfoFrom, topicOrder,
+    topicStats, tsMs, validTopicId
+} from '../public/rogue/core.js'
 
 // Shaped like the community notes on /api/v1/game/arknights/rogue (unverified on a live account).
 const op = (id, name, extra = {}) => ({ id, name, rarity: 5, profession: 'SNIPER', type: 'NORMAL', upgradePhase: 0, evolvePhase: 2, level: 60, isCandle: false, ...extra })
@@ -135,12 +135,39 @@ test('reading a run: display fields, unknown stays null', () => {
     assert.equal(bare.band, null)
 })
 
+// Shaped like a real endingText seen on a live account (2026-12-14), values replaced.
+const SUMMARY = JSON.stringify([
+    { type: 'text', content: '您', color: '#FFFFFF73' },
+    { type: 'text', content: ' Dr.Test ', color: '#BCF4CA', fontSize: 500 },
+    { type: 'text', content: '使用', color: '#FFFFFF73' },
+    { type: 'text', content: ' 指挥分队 ', color: '#BCF4CA', fontSize: 500 },
+    { type: 'text', content: '历时', color: '#FFFFFF73' },
+    { type: 'text', content: ' 00时03分37秒 ', color: '#BCF4CA', fontSize: 500 }
+])
+
+test('rich text: Skland pieces become text runs, highlighted ones marked', () => {
+    const parts = richText(SUMMARY)
+    assert.deepEqual(parts.map(part => part.strong), [false, true, false, true, false, true])
+    assert.equal(parts[1].text, ' Dr.Test ')
+    assert.equal(plainText(parts), '您 Dr.Test 使用 指挥分队 历时 00时03分37秒')
+    assert.equal(readRun(toStoredRun('1', 'rogue_4', record('r', { endingText: SUMMARY }), 1)).summary.length, 6)
+    // Plain text, text that only looks like JSON, odd pieces and non-strings.
+    assert.deepEqual(richText('终末'), [{ text: '终末', strong: false }])
+    assert.deepEqual(richText('[not json'), [{ text: '[not json', strong: false }])
+    assert.deepEqual(richText(JSON.stringify([null, 3, { content: 7 }, { content: '' }, { content: 'a', color: '#ffffffff' }, { content: '  ' }, { content: 'b' }])),
+        [{ text: 'a', strong: false }, { text: ' ', strong: false }, { text: 'b', strong: false }])
+    assert.deepEqual(richText(JSON.stringify([{ content: '<b>x</b>', color: '#BCF4CA' }])), [{ text: '<b>x</b>', strong: true }])
+    assert.deepEqual(richText(''), [])
+    assert.deepEqual(richText(null), [])
+    assert.deepEqual(richText({ content: 'x' }), [])
+})
+
 test('newest first, runs without time last', () => {
     const runs = [{ id: 'a', end: 1 }, { id: 'b', end: null }, { id: 'c', end: 5 }]
     assert.deepEqual([...runs].sort(byNewest).map(run => run.id), ['c', 'a', 'b'])
 })
 
-test('theme figures: rate over known results, best clear, endings, squads, operators, averages', () => {
+test('theme figures: rate over known results, best clear, difficulties, squads, operators, averages', () => {
     const stored = [
         record('1', { modeGrade: 15, success: 1 }),
         record('2', { modeGrade: 18, success: false, endingText: '', score: 100 }),
@@ -154,7 +181,11 @@ test('theme figures: rate over known results, best clear, endings, squads, opera
     assert.equal(stats.rate, 2 / 3)
     assert.equal(stats.bestGrade, 15) // 18 was not cleared
     assert.equal(stats.bestScore, 820)
-    assert.deepEqual(stats.endings, [{ name: '另一结局', n: 1 }, { name: '终末', n: 1 }])
+    // Highest difficulty first; each with its runs, wins and runs of known result.
+    assert.deepEqual(stats.grades, [
+        { grade: 18, n: 1, wins: 0, known: 1 }, { grade: 15, n: 1, wins: 1, known: 1 },
+        { grade: 12, n: 1, wins: 0, known: 0 }, { grade: 10, n: 1, wins: 1, known: 1 }
+    ])
     assert.deepEqual(stats.squads.map(squad => [squad.name, squad.n, squad.wins, squad.known]), [['突击战术分队', 3, 1, 2], ['指挥分队', 1, 1, 1]])
     assert.deepEqual(stats.operators.map(item => [item.id, item.n]), [['char_1', 3], ['char_2', 3]])
     assert.equal(stats.opSample, 3)

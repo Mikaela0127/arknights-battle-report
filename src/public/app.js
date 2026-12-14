@@ -8,7 +8,6 @@ import { nameIndex } from './report-core.js'
 import { renderMatchCards, renderReport } from './report-view.js'
 import { drawShareCard } from './share-card.js'
 import { attachSlider } from './slider.js'
-import { createRoguePage } from './rogue-page.js'
 import { MAX_SEALED, createVaultApi, deriveVault, formatRecoveryCode, newRecoveryCode, readRecoveryCode, seal, unseal } from './vault.js'
 import {
     CONSENT_KEY, MIN_RATED, agree, calibrationPayload, createCalibrationApi, decline, needsConsent, ratedCount,
@@ -48,15 +47,6 @@ const state = {
     viewSeq: 0
 }
 const t = (key, params) => translate(state.language, key, params)
-// The Integrated Strategies view; it shares the busy lock and the bound client.
-const roguePage = createRoguePage({
-    t,
-    language: () => state.language,
-    session: () => ({ client: state.client, uid: state.uid, viewUid: state.viewUid, pickedUid: state.pickedUid, roles: knownRoles() }),
-    isBusy: () => state.busy,
-    setBusy: busy => setBusy(busy),
-    errorText: error => errorText(error)
-})
 
 // ---------- language ----------
 
@@ -166,7 +156,6 @@ function applyLanguage() {
     // Status lines were written in the previous language; drop them.
     for (const id of ['copy-status', 'sync-status', 'archive-status', 'token-status', 'backup-status']) $(id).textContent = ''
     for (const id of ['bind-error', 'sync-error', 'qr-error', 'token-error', 'backup-error']) showError(id, '')
-    roguePage.languageChanged()
     stopQr()
     renderLanguages()
     renderTheme()
@@ -515,7 +504,6 @@ function setBusy(busy) {
     $('import-file').disabled = busy || noArchive
     $('import-label').classList.toggle('disabled', busy || noArchive)
     renderBackup()
-    roguePage.controls()
     if (!busy) drainBackup()
 }
 
@@ -640,7 +628,6 @@ function renderRoleFilter(roles) {
 }
 
 async function refreshArchiveView() {
-    void roguePage.refresh()
     const seq = ++state.viewSeq
     if (!state.archive) {
         $('archive-count').textContent = t('archive.unavailable')
@@ -1367,7 +1354,6 @@ async function start() {
         state.archive = null
     }
     vault = await openVault(storage.get(VAULT_KEY)).catch(() => null)
-    await roguePage.start()
     applyLanguage()
     // Matches saved from another device arrive on open.
     if (vault) void backupNow({ quiet: true })

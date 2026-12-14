@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Integrated Strategies Report</title>
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="stylesheet" href="rogue.css">
+    <script src="../theme.js"></script>
+    <script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+    <div class="top-left">
+        <h1 class="brand" data-i18n="app.title"></h1>
+        <a class="button ghost site-link" href="/" data-i18n="site.stronghold"></a>
+    </div>
+    <div class="top-right">
+        <label class="language-pick">
+            <span class="visually-hidden" data-i18n="lang.label"></span>
+            <select id="language-pick"></select>
+        </label>
+        <button type="button" class="ghost icon-button" id="theme-button"></button>
+        <a class="button ghost github-link" href="https://github.com/Mikaela0127/arknights-battle-report" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><svg class="github-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span class="github-text">GitHub</span></a>
+        <button type="button" class="account-cta" id="account-button" popovertarget="account-menu"></button>
+    </div>
+</header>
+
+<div id="account-menu" class="menu menu-right" popover aria-labelledby="bind-heading">
+    <button type="button" class="menu-close ghost" popovertarget="account-menu" popovertargetaction="hide" data-i18n-label="menu.close">×</button>
+    <section id="bind">
+        <h2 id="bind-heading" data-i18n="bind.heading"></h2>
+        <p data-i18n="bind.intro"></p>
+        <p class="note" data-i18n="bind.privacy"></p>
+
+        <div class="method-tabs slider" role="tablist" data-i18n-label="method.label">
+            <button type="button" role="tab" class="method-tab" id="tab-cred" data-method="cred" aria-controls="method-steps"><span data-i18n="method.cred"></span><small class="tab-hint" data-i18n="method.credHint"></small></button>
+            <button type="button" role="tab" class="method-tab" id="tab-qr" data-method="qr" aria-controls="method-qr" data-i18n="method.qr"></button>
+            <button type="button" role="tab" class="method-tab" id="tab-token" data-method="token" aria-controls="method-token"><span data-i18n="method.token"></span><small class="tab-hint" data-i18n="method.tokenHint"></small></button>
+        </div>
+
+        <div id="method-qr" class="qr-panel" role="tabpanel" aria-labelledby="tab-qr" hidden>
+            <p data-i18n="qr.body"></p>
+            <p class="note" data-i18n="qr.privacy"></p>
+            <div class="qr-box" id="qr-box" hidden></div>
+            <p class="status" id="qr-status" role="status"></p>
+            <button type="button" id="qr-start" data-i18n="qr.start"></button>
+            <p class="error" id="qr-error" role="alert" hidden></p>
+            <p class="note" data-i18n="qr.otherDevice"></p>
+        </div>
+
+        <div id="method-token" role="tabpanel" aria-labelledby="tab-token" hidden>
+            <p class="note" data-i18n="token.privacy"></p>
+            <ol class="steps">
+                <li>
+                    <h3 data-i18n="token.step1.title"></h3>
+                    <p data-i18n="token.step1.body"></p>
+                    <a class="button" href="https://ak.hypergryph.com/user/login" target="_blank" rel="noopener noreferrer" data-i18n="token.step1.button"></a>
+                </li>
+                <li>
+                    <h3 data-i18n="token.step2.title"></h3>
+                    <p data-i18n="token.step2.body"></p>
+                    <pre class="code"><code>https://web-api.hypergryph.com/account/info/hg</code></pre>
+                    <a class="button" href="https://web-api.hypergryph.com/account/info/hg" target="_blank" rel="noopener noreferrer" data-i18n="token.step2.button"></a>
+                </li>
+                <li>
+                    <h3 data-i18n="token.step3.title"></h3>
+                    <label for="token-input" data-i18n="token.label"></label>
+                    <div class="row">
+                        <input id="token-input" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" data-1p-ignore data-lpignore="true" data-i18n-placeholder="token.placeholder">
+                        <button type="button" id="token-button" data-i18n="token.button"></button>
+                    </div>
+                    <p class="status" id="token-status" role="status"></p>
+                    <p class="error" id="token-error" role="alert" hidden></p>
+                    <p class="note" data-i18n="token.logoutNote"></p>
+                </li>
+            </ol>
+        </div>
+
+        <ol class="steps" id="method-steps" role="tabpanel" aria-labelledby="tab-cred">
+            <li>
+                <h3 data-i18n="step1.title"></h3>
+                <p data-i18n="step1.body"></p>
+                <a class="button" href="https://www.skland.com/" target="_blank" rel="noopener noreferrer" data-i18n="step1.button"></a>
+            </li>
+            <li>
+                <h3 data-i18n="step2.title"></h3>
+                <p class="note" id="platform-detected"></p>
+                <label class="inline">
+                    <span data-i18n="step2.pick"></span>
+                    <select id="platform-pick"></select>
+                </label>
+                <p id="platform-instruction"></p>
+            </li>
+            <li>
+                <h3 data-i18n="step3.title"></h3>
+                <p data-i18n="step3.body"></p>
+                <pre class="code"><code id="snippet"></code></pre>
+                <button type="button" id="copy-snippet" data-i18n="step3.copy"></button>
+                <span class="status" id="copy-status" role="status"></span>
+                <p class="note" data-i18n="step3.pasteGuard"></p>
+            </li>
+            <li>
+                <h3 data-i18n="step4.title"></h3>
+                <label for="cred" data-i18n="step4.label"></label>
+                <div class="row">
+                    <input id="cred" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" data-1p-ignore data-lpignore="true" data-i18n-placeholder="step4.placeholder">
+                    <button type="button" id="bind-button" data-i18n="step4.button"></button>
+                </div>
+                <p class="note" data-i18n="step4.clipboardNote"></p>
+                <p class="error" id="bind-error" role="alert" hidden></p>
+            </li>
+        </ol>
+    </section>
+    <section id="account" hidden>
+        <h2 id="roles-heading" data-i18n="roles.heading"></h2>
+        <ul class="roles" id="roles"></ul>
+        <div class="row">
+            <button type="button" class="secondary" id="unbind-button" data-i18n="unbind.button"></button>
+            <span class="note" data-i18n="unbind.note"></span>
+        </div>
+    </section>
+</div>
+
+<main>
+    <section id="welcome" class="card welcome" hidden>
+        <h2 data-i18n="welcome.heading"></h2>
+        <p data-i18n="app.tagline"></p>
+        <p class="note" data-i18n="welcome.limit"></p>
+        <button type="button" class="big" popovertarget="account-menu" data-i18n="account.bind"></button>
+    </section>
+
+    <section id="rogue" class="card">
+        <div class="section-head">
+            <h2 data-i18n="rogue.heading"></h2>
+            <p id="role-filter" hidden>
+                <label for="role-pick" data-i18n="rogue.role"></label>
+                <select id="role-pick"></select>
+            </p>
+        </div>
+        <div class="row">
+            <button type="button" id="update-button" data-i18n="rogue.update" hidden></button>
+            <span class="status" id="update-status" role="status"></span>
+        </div>
+        <p class="error" id="update-error" role="alert" hidden></p>
+        <p class="note" id="rogue-empty" hidden></p>
+        <div id="rogue-report" class="rogue-report"></div>
+        <div class="row rogue-foot">
+            <span class="note" data-i18n="rogue.localOnly"></span>
+            <button type="button" class="danger" id="clear-button" data-i18n="rogue.clear"></button>
+        </div>
+    </section>
+</main>
+
+<footer>
+    <p data-i18n="footer.disclaimer"></p>
+    <p data-i18n="rogue.privacy"></p>
+</footer>
+</body>
+</html>

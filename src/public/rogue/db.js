@@ -1,10 +1,11 @@
 // IndexedDB storage for Integrated Strategies runs. A database of its own, so the
 // Stronghold Protocol archive (archive-db.js) is never upgraded or touched. Rules live
-// in rogue-core.js.
-import { mergeRun, newerTopicInfo, runKey } from './rogue-core.js'
+// in core.js.
+import { mergeRun, newerTopicInfo, runKey } from './core.js'
 
 const DB_NAME = 'arknights-rogue'
-const DB_VERSION = 1
+// 2 adds `roles`; an upgrade from 1 only creates the missing store, so stored runs stay.
+const DB_VERSION = 2
 
 function request(req) {
     return new Promise((resolve, reject) => {
@@ -32,6 +33,7 @@ export async function openRogueStore(factory = globalThis.indexedDB) {
         if (!db.objectStoreNames.contains('topics')) {
             db.createObjectStore('topics', { keyPath: ['uid', 'topicId'] }).createIndex('uid', 'uid')
         }
+        if (!db.objectStoreNames.contains('roles')) db.createObjectStore('roles', { keyPath: 'uid' })
     }
     return new RogueStore(await request(open))
 }
@@ -39,6 +41,8 @@ export async function openRogueStore(factory = globalThis.indexedDB) {
 class RogueStore {
     constructor(db) {
         this.db = db
+        // A newer page in another tab wants to upgrade: step aside rather than block it.
+        db.onversionchange = () => db.close()
     }
 
     /**
@@ -83,6 +87,19 @@ class RogueStore {
         await finished
     }
 
+    /** Roles of the bound account, so stored runs keep a name after the Cred is gone. */
+    async putRoles(roles) {
+        if (!roles.length) return
+        const tx = this.db.transaction('roles', 'readwrite')
+        const finished = done(tx)
+        for (const role of roles) tx.objectStore('roles').put({ uid: role.uid, name: role.name, channel: role.channel })
+        await finished
+    }
+
+    roles() {
+        return request(this.db.transaction('roles').objectStore('roles').getAll())
+    }
+
     runs(uid) {
         const store = this.db.transaction('runs').objectStore('runs')
         return request(uid ? store.index('uid').getAll(uid) : store.getAll())
@@ -106,9 +123,9 @@ class RogueStore {
     }
 
     async clear() {
-        const tx = this.db.transaction(['runs', 'topics'], 'readwrite')
+        const tx = this.db.transaction(['runs', 'topics', 'roles'], 'readwrite')
         const finished = done(tx)
-        for (const name of ['runs', 'topics']) tx.objectStore(name).clear()
+        for (const name of ['runs', 'topics', 'roles']) tx.objectStore(name).clear()
         await finished
     }
 }
