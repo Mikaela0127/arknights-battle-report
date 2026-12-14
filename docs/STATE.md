@@ -9,7 +9,8 @@
   `docs/accounts-and-data.md`, 4 rows on 2026-12-14), the 3D entry animation and art pass
   (run 49186989108), play style v2 (run 49194965662, `docs/play-style-v2.md`).
 - Design locked 2026-12-14 (`docs/design-system.md`, owner-approved): site-derived shape
-  scale and translucency, mint accent in light, intro replays on theme switch. Merged, not pushed.
+  scale and translucency, mint accent in light, intro replays on theme switch. Pushed d10f50c
+  (release run 49306705017).
 - 2026-12-14: widening to a comprehensive Arknights report (folder renamed from
   `arknights-battle-report`). 集成戰略 report v1 in progress on its own worktree branch
   (`rogue-report`); not merged.
@@ -27,9 +28,9 @@
 - The Skland Cred: the user only, never an agent.
 - Whether to rename the GitHub repo, image and site title (server pulls by image name).
 - Any major visual change needs the owner's approval first (`docs/design-system.md`).
-- Push the design merge to main (a push deploys).
 
 ## Last verified
 - 2026-12-14: `(cd src && npm test)` 132/132; run 49300107498 passed; live `report-core.js` has `[394, 0]`.
-- Design: 132/132; preview of the merged styles, light, dark, 375 px, Data menu, theme
-  switch both ways; text contrast 4.6:1 or better in light.
+- Design: 132/132; preview: light, dark, 375 px, Data menu, theme switch both ways, Enter/Space
+  skip keeps the theme; light text contrast 4.6:1 or better. Live check after run 49306705017:
+  `curl -s https://<site>/styles.css | grep -c control-inner-radius`.
