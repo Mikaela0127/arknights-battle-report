@@ -5,17 +5,11 @@
   report with radar and play style (`docs/report-design.md`), themes, match cards.
 - Release: every push to main touching `src/` deploys (signed GHCR image, `deploy/update.sh`).
   Server facts only in the local ops log.
-- Live since 2026-12-13 (run 49140795431): GitHub link in the header, pick a stored role
-  to update it, recovery-code backups (`src/public/vault.js`, `src/vault-store.js`,
-  `/api/vault`; "Recovery-code backup as built" in `docs/accounts-and-data.md`).
-- Live since 2026-12-13 (run 49165720193): anonymous calibration upload + consent card
-  (`src/public/calibration.js`, `src/calibration-*.js`, `/api/calibration`; schema 1 in
-  `docs/accounts-and-data.md` §8). Enabled on the server (CALIBRATION_DIR on the /data
-  volume); 4 rows on 2026-12-14.
-- Live since 2026-12-14 (run 49186989108): 3D entry animation (`src/public/intro.js`, `#intro` in
-  `index.html`; dark scene, blueprint palette in light) and a tactical art pass in `styles.css`.
-- Live since 2026-12-14 (run 49194965662): play style v2 (`docs/play-style-v2.md`):
-  `playStyle()` in `report-core.js`, reword button, stamps on the card and share image, `style.*` copy.
+- Live: recovery-code backups and the anonymous calibration upload (2026-12-13; see
+  `docs/accounts-and-data.md`, 4 rows on 2026-12-14), the 3D entry animation and art pass
+  (run 49186989108), play style v2 (run 49194965662, `docs/play-style-v2.md`).
+- Design locked 2026-12-14 (`docs/design-system.md`, owner-approved): site-derived shape
+  scale and translucency, mint accent in light, intro replays on theme switch. Merged, not pushed.
 - 2026-12-14: widening to a comprehensive Arknights report (folder renamed from
   `arknights-battle-report`). 集成戰略 report v1 in progress on its own worktree branch
   (`rogue-report`); not merged.
@@ -32,8 +26,10 @@
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
 - Whether to rename the GitHub repo, image and site title (server pulls by image name).
+- Any major visual change needs the owner's approval first (`docs/design-system.md`).
+- Push the design merge to main (a push deploys).
 
 ## Last verified
 - 2026-12-14: `(cd src && npm test)` 132/132; run 49300107498 passed; live `report-core.js` has `[394, 0]`.
-- 2026-12-14: run 49194965662 (play style v2); preview: title, reword, stamps, share image,
-  en/ja copy. 區, nation titles and three stamps checked by unit tests only.
+- Design: 132/132; preview of the merged styles, light, dark, 375 px, Data menu, theme
+  switch both ways; text contrast 4.6:1 or better in light.
