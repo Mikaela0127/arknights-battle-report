@@ -7,12 +7,10 @@
 - 集成戰略 v1 live (`docs/rogue-report.md`): an independent site, same image with
   `SITE=rogue` (`src/public/rogue/`), linked both ways via `PEER_URL`; its own entry
   animation, owner-approved 2026-12-14. Server setup not done yet.
-- Merged, not pushed: play style split into 總評 / 盟約 tabs (`docs/alliance-style.md`);
-  thresholds for the alliance tab are first guesses.
+- Play style split into 總評 / 盟約 tabs (`docs/alliance-style.md`), pushed 2026-12-14;
+  the alliance tab's thresholds are first guesses.
 
 ## Next step
-- Push main (play style 總評 / 盟約 tabs, `docs/alliance-style.md`, merged 2026-12-14);
-  the push deploys. 集成戰略 v1 is already live (b843fe4, run 49312966301).
 - Real-schema check in preview `rogue-dev`: log in, Update, compare "Fields received" with `docs/rogue-report.md`.
 - Two-draft text review of `src/public/rogue/rogue-strings.js` and `site.rogue`.
 - Server: `rogue-report` service + PEER_URL in the server's compose.override.yml, a Caddy site
