@@ -12,6 +12,8 @@
   second service on the server, linked both ways (setup in the local ops log).
 
 ## Next step
+- iPad/iPhone menu fix (1333242, `src/public/layout.js`) committed, not pushed: needs the
+  owner's go, a pre-push review, then `git push origin HEAD:main` (deploys both sites).
 - Local `main` in the main checkout: `git merge --ff-only origin/main` (b843fe4 is pushed).
 - Real-schema check in preview `rogue-dev`: log in, Update, compare "Fields received" with `docs/rogue-report.md`.
 - Two-draft text review of `src/public/rogue/rogue-strings.js` and `site.rogue`.
