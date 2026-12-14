@@ -14,9 +14,12 @@
   volume); no rows yet.
 - Live since 2026-12-14 (run 49186989108): 3D entry animation (`src/public/intro.js`, `#intro` in
   `index.html`; dark scene, blueprint palette in light) and a tactical art pass in `styles.css`.
+- Play-style v2 proposed, not built (`docs/play-style-v2.md`): letter code dropped, six
+  tiered dimensions, synonym seed, 區 and alliance-landslide titles, stamps.
 
 ## Next step
-- Replay the intro in preview `battle-report-dev`: clear sessionStorage `abr.intro`, reload.
+- Build play-style v2 once the owner settles the open decisions at the end of
+  `docs/play-style-v2.md` (`traits()` in `report-core.js`, `report-view.js`, `share-card.js`).
 - Offline anchor script with the early-anchor blend (`docs/accounts-and-data.md` §8):
   read the calibration file, recompute anchors every 3 players until 30.
 
@@ -27,10 +30,9 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
+- Play-style v2: the five open decisions in `docs/play-style-v2.md`.
 
 ## Last verified
-- 2026-12-13: run 49140795431 passed; backups enabled on the server (volume + VAULT_DIR);
-  live `/api/vault` create, read, delete with a random id: 200, 200, 200, then 404.
 - 2026-12-13: `(cd src && npm test)` 121/121; run 49165720193 passed; live
   `/api/calibration` with a random secret: POST 200, DELETE deleted:true, cross-site 403.
 - 2026-12-14: `(cd src && npm test)` 121/121; run 49186989108 passed; live `intro.js` is the
