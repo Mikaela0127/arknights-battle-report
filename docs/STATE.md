@@ -10,6 +10,7 @@
 - 集成戰略 v1 on its own branch (`docs/rogue-report.md`): a separate site at `/rogue/`
   (`src/public/rogue/`), linked from the Stronghold header, which is otherwise unchanged.
   Owner ran it once on a live account; `endingText` is rich text, now parsed. Not merged.
+- Same branch: two login lock bugs fixed on both pages (failed QR, unbind mid-task).
 
 ## Next step
 - Owner reviews the branch: `git diff main...HEAD` (code in `src/public/rogue/`).
