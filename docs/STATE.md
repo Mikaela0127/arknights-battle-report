@@ -6,14 +6,12 @@
 - 集成戰略 v1 live (`docs/rogue-report.md`): same image with `SITE=rogue`
   (`src/public/rogue/`), linked both ways via `PEER_URL` (server-only setting). Redesign
   (banner, averages strip, clear-rate bars, operator wall), CDN art and the menu fix pushed.
-- Pushed 1d5ed3f (release run 49389500986): core-only alliance tab, 绝技 half weight,
-  upload schema 2, bilingual README, rename to `arknights-report` (GitHub renamed). The new
-  image (public, signed, build 1501) is not on the server yet: it still runs the old path.
+- Live, build 1501 (1d5ed3f): core-only alliance tab, 绝技 half weight, upload schema 2,
+  bilingual README, rename to `arknights-report`. Server switched 2026-12-14: new
+  `update.sh` in place (old kept as `update.sh.before-rename-20261214`), `.env` on the new
+  image path, both services healthy.
 ## Next step
-- Server switch: owner loads the deploy key (`ssh-add ~/.ssh/netcup_deploy`) and approves;
-  then upload `deploy/update.sh` as `update.sh.next` in the deploy folder, check its hash,
-  back up the old one, `mv` it in place, and watch the timer deploy build 1501 (`.env` moves
-  to the new path). Log every command. Do not delete the old GHCR package before that.
+- Old GHCR package `arknights-battle-report` is unused now; delete it only if the owner asks.
 - Real-schema check: log in on `rogue-dev`, Update, compare with `docs/rogue-report.md`.
 - Text review of `src/public/rogue/rogue-strings.js`. At 7 uploads: pipe calibration.json
   into `node src/calibration-anchors.js` (synergy from schema 2 only), copy into `ANCHORS`.
@@ -26,7 +24,7 @@
 
 ## Needs a human
 - The Skland Cred: the user only, never an agent.
-- Deploy key passphrase (owner) and approval for the server switch; visual changes too.
+- Visual changes need owner approval; the deploy key is loaded by the owner (passphrase).
 - 集成戰略 runs in export/backup? Push = deploy (high-risk review).
 
 ## Last verified
