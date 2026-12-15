@@ -6,14 +6,14 @@
 - 集成戰略 v1 live (`docs/rogue-report.md`): same image with `SITE=rogue`
   (`src/public/rogue/`), linked both ways via `PEER_URL` (server-only); redesign pushed.
 - Live, build 1501 (1d5ed3f): core-only alliance tab, 绝技 half weight, upload schema 2,
-  bilingual README, rename to `arknights-report`. Server switched 2026-12-14: new
-  `update.sh` in place (old kept as `update.sh.before-rename-20261214`), `.env` on the new
-  image path, both services healthy.
+  rename to `arknights-report`. Server switched 2026-12-14 (new `update.sh`, old kept as
+  `update.sh.before-rename-20261214`, `.env` on the new image path), both services healthy.
 - Alliance tab v3 (owner, 2026-12-14), pushed: focus on shares of core appearances with
   a lead over the runner-up, stricter roamer, depth deep >= 70% / light < 30%, core +
   additional columns, balanced/roamer lines name alliances (`docs/alliance-style.md`).
 - Alliance tab v4 (owner, 2026-12-15), pushed: favourite vs the mean of
   the rest, new duo tier, titles name alliances, integer comparisons; zh-Hans README.
+- Nation titles for named leaders (炎國天師, pair 炎國天師兼敘拉古狼主): pushed.
 ## Next step
 - Watch the focus-title spread among real players (`allianceStyle()` in
   `src/public/report-core.js`); thresholds are still first guesses.

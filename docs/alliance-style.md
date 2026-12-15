@@ -45,7 +45,10 @@ onboarding title. A core alliance is `bondType` 1 in the season metadata or one 
 | Depth (modifier) | share of matches where a core alliance reached tier 2 (six operators); outside 极速, only matches whose final squad shows every core tier, at least 3; none for bare | deep >= 70% · light < 30% · steady | 2 / 2 / 0 |
 
 - Title: the depth modifier, or the noun alone when depth is not rated.
-- Nation title: the landslide replaces the noun; with 區 as well, `{nation}大區`.
+- Nation title: loyal and favourite use the leading nation's title as the noun (炎國天師),
+  a pair joins both (`ally.noun.pair`, 炎國天師兼敘拉古狼主); a core alliance that is not a
+  nation keeps the generic noun with its name (owner, 2026-12-15). The landslide still
+  replaces the noun and the focus line; with 區 as well, `{nation}大區`.
 - Lines: the focus line (the landslide line when a nation leads), then depth. Every focus
   line may name the top core alliance (`{alliance}`, `{share}` of matches), the runner-up
   (`{second}`, `{secondShare}`) and the number played (`{count}`); balanced and duo name

@@ -3,7 +3,7 @@
 // few sizes known only at run time are set through the CSSOM.
 import { attachSlider } from './slider.js'
 import {
-    AXES, LEAD_ORDER, RANGES, allianceStyle, allianceTier, calibration, dayGrid, grade, highlights, mostUsed, pick, playStyle, radar, rated, readMatch, seedOf,
+    AXES, LEAD_ORDER, NATIONS, RANGES, allianceStyle, allianceTier, calibration, dayGrid, grade, highlights, mostUsed, pick, playStyle, radar, rated, readMatch, seedOf,
     selectRange, shade, summary, weekDays
 } from './report-core.js'
 
@@ -106,9 +106,16 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
             ...(ally.top[1] ? { second: name(names.alliances, ally.top[1].id), secondShare: percent.format(ally.top[1].share) } : {}),
             count: integer.format(ally.coreCount)
         }
+        // A named leader that is a nation takes that nation's title (owner, 2026-12-15): loyal
+        // and favourite one, a pair both. Other core alliances keep the generic nouns.
+        const nationTitle = entry => (entry && NATIONS[entry.id] ? t(`style.landslide.${NATIONS[entry.id]}`) : null)
+        const [firstTitle, secondTitle] = [nationTitle(ally.top[0]), nationTitle(ally.top[1])]
+        const named = ['loyal', 'favourite'].includes(ally.focus.tier) && firstTitle ? firstTitle
+            : ally.focus.tier === 'duo' && firstTitle && secondTitle ? t('ally.noun.pair', { first: firstTitle, second: secondTitle })
+                : null
         const noun = ally.qu && nationName ? t('style.quNation', { nation: nationName })
             : nationName ? t(`style.landslide.${ally.nation}`)
-                : choose(`ally.noun.${ally.focus.tier}`, 'ally.noun', favourite)
+                : named ?? choose(`ally.noun.${ally.focus.tier}`, 'ally.noun', favourite)
         const lead = ally.leads[0] ?? null
         const title = lead ? t('style.name', { modifier: choose(`ally.mod.${lead}.${ally[lead].tier}`, 'ally.mod'), noun }) : noun
         const lines = [
