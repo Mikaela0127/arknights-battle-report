@@ -23,7 +23,7 @@
   into `node src/calibration-anchors.js` (synergy from schema 2 only), copy into `ANCHORS`.
 
 ## Known broken / left alone
-- Anchors from few uploads; ja terms, B服, `grid.*` text unverified; backup blobs unpadded.
+- Anchors from few uploads (solo scales provisional); ja terms, B服, `grid.*` unverified.
 - 集成戰略 runs are not in JSON export, backups or calibration yet (owner decision).
 - Squad (band) icons: no CDN path found, so squads keep text initials.
 - Kept on purpose: IndexedDB name, archive format and vault salt say `arknights-battle-report`.
@@ -34,6 +34,6 @@
 - 集成戰略 runs in export/backup? Push = deploy (high-risk review).
 
 ## Last verified
-- 2026-12-15: `(cd src && npm test)` 171/171 with v4; synthetic preview: duo title, owner's
-  15/13/12% case as favourite in zh-Hans/en/ja, no console errors. GitHub About updated.
+- 2026-12-15: `(cd src && npm test)` 178/178; d2434f3 released, live `strings.js` serves
+  `modeView.*`; Overall/Solo/Team checked headless on a local synthetic seed. No schema-3 upload yet.
 - The `:dev` tag is shared with other sessions; build branch work under its own tag.
