@@ -83,7 +83,8 @@ test('rejects unknown and missing top-level keys, including identity fields', ()
 })
 
 test('rejects wrong schema and bad enums', () => {
-    assert.equal(payloadProblem(changed(p => { p.schema = 3 })), 'schema')
+    assert.equal(payloadProblem(changed(p => { p.schema = 4 })), 'schema')
+    assert.equal(payloadProblem(changed(p => { p.schema = 3 })), 'keys') // 3 needs resultsByMode
     assert.equal(payloadProblem(changed(p => { p.schema = 1 })), null) // older clients still accepted
     assert.equal(payloadProblem(changed(p => { p.schema = '1' })), 'schema')
     assert.equal(payloadProblem(changed(p => { p.matchTier = '9' })), 'matchTier')
@@ -172,4 +173,29 @@ test('canonicalPayload snaps tolerated float noise and keeps nothing else', () =
     assert.deepEqual(canonicalPayload(minimalPayload()), minimalPayload())
     assert.ok(validatePayload(canonical))
     assert.notEqual(canonical.stats, noisy.stats)
+})
+
+test('schema 3: per-mode results and time per round, SINGLE and MULTI only', () => {
+    const three = edit => {
+        const p = fullPayload()
+        p.schema = 3
+        p.resultsByMode = { SINGLE: { cleared: 0.6, interrupted: 0.4, unknown: 0 }, MULTI: { cleared: 0.9, interrupted: 0.1, unknown: 0 } }
+        p.stats.secondsPerRoundByMode = { SINGLE: q(200, 300, 450), MULTI: q(120, 150, 200) }
+        if (edit) edit(p)
+        return p
+    }
+    assert.equal(payloadProblem(three()), null)
+    assert.equal(payloadProblem(three(p => { p.resultsByMode = {} })), null) // too few matches in either mode
+    assert.equal(payloadProblem(three(p => { p.resultsByMode.OTHER = { cleared: 1, interrupted: 0, unknown: 0 } })), 'resultsByMode')
+    assert.equal(payloadProblem(three(p => { p.resultsByMode.SINGLE.cleared = 0.9 })), 'resultsByMode')
+    assert.equal(payloadProblem(three(p => { p.resultsByMode.SINGLE.note = 0 })), 'resultsByMode')
+    assert.equal(payloadProblem(three(p => { p.stats.secondsPerRoundByMode = { LOCAL: q(1, 2, 3) } })), 'stats.secondsPerRoundByMode')
+    assert.equal(payloadProblem(three(p => { p.stats.secondsPerRoundByMode.SINGLE = q(200, 300, 4000) })), 'stats.secondsPerRoundByMode')
+    assert.equal(payloadProblem(three(p => { p.stats.secondsPerRoundByMode.SINGLE = q(200, 300, 610) })), 'stats.secondsPerRoundByMode') // over the solo cap
+    assert.equal(payloadProblem(three(p => { p.stats.secondsPerRoundByMode.MULTI = q(200, 300, 900) })), null)
+    assert.equal(payloadProblem(changed(p => { p.stats.secondsPerRoundByMode = { MULTI: q(1, 2, 3) } })), 'stats keys') // schema 2
+    assert.equal(payloadProblem(changed(p => { p.resultsByMode = {} })), 'keys') // schema 2
+    const canonical = canonicalPayload(three(p => { p.resultsByMode = { SINGLE: { unknown: 0, interrupted: 0.4, cleared: 0.6 } } }))
+    assert.deepEqual(Object.keys(canonical.resultsByMode.SINGLE), ['cleared', 'interrupted', 'unknown'])
+    assert.equal(validatePayload(canonical), true)
 })

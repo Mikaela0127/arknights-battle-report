@@ -42,6 +42,7 @@ const state = {
     viewUid: '', // role shown in the match list; '' = all
     showAll: false,
     range: 'month', // every visit opens on the last 30 days
+    mode: 'all', // solo / team filter of the report; every visit opens on both
     reportData: { matches: [], resources: [], names: nameIndex([]) },
     busy: false,
     syncing: null, // the client a sync is running for
@@ -706,12 +707,17 @@ function renderReportView() {
         resources,
         names,
         range: state.range,
+        mode: state.mode,
         now: Date.now(),
         t,
         language: state.language,
         onShare: openShare,
         onRange: range => {
             state.range = range
+            renderReportView()
+        },
+        onMode: mode => {
+            state.mode = mode
             renderReportView()
         }
     })

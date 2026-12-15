@@ -12,8 +12,11 @@
   columns, depth 70/30 (`docs/alliance-style.md`); zh-Hans README.
 - README screenshots (owner, 2026-12-15): `docs/images/*.webp` (overview, 叙拉古 alliance
   card, share image per README language), synthetic data, pushed; 二阶成瘾 -> 常驻二阶.
+- Solo/team split (player request, 2026-12-15), pushed: Win and Tempo per mode
+  (`ANCHORS.tempoSolo`/`winSolo`, first guesses) blended by match count, Overall/Solo/
+  Team switch, calibration schema 3 (`docs/play-style-v2.md`, "Modes"). 區 stays.
 ## Next step
-- Watch the focus-title spread (`allianceStyle()`, `src/public/report-core.js`).
+- Once schema-3 uploads arrive: set `ANCHORS.tempoSolo` (script) and `winSolo` (by hand).
 - Old GHCR package `arknights-battle-report` is unused now; delete it only if the owner asks.
 - Real-schema check: log in on `rogue-dev`, Update, compare with `docs/rogue-report.md`.
 - Text review of `src/public/rogue/rogue-strings.js`. At 7 uploads: pipe calibration.json

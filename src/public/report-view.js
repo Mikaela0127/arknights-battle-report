@@ -3,12 +3,16 @@
 // few sizes known only at run time are set through the CSSOM.
 import { attachSlider } from './slider.js'
 import {
-    AXES, LEAD_ORDER, NATIONS, RANGES, allianceStyle, allianceTier, calibration, dayGrid, grade, highlights, mostUsed, pick, playStyle, radar, rated, readMatch, seedOf,
+    AXES, LEAD_ORDER, NATIONS, RANGES, allianceStyle, isSolo, allianceTier, calibration, dayGrid, grade, highlights, mostUsed, pick, playStyle, radar, rated, readMatch, seedOf,
     selectRange, shade, summary, weekDays
 } from './report-core.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const STYLE_TABS = ['overall', 'alliance']
+// Which matches the report reads: all, solo only, or team only (anything timed: not
+// SINGLE and not a tutorial). Overall scores solo and team on their own scales and blends them.
+export const MODES = ['all', 'solo', 'team']
+const inMode = mode => match => mode === 'solo' ? isSolo(match) : mode === 'team' ? !isSolo(match) && match.mode !== 'LOCAL' : true
 // The play-style tab shown, kept across re-renders (a new range keeps the tab).
 let styleTab = 'overall'
 
@@ -26,12 +30,16 @@ function svg(tag, attributes = {}) {
 
 /**
  * Render the report into `root`. `input`: { matches (stored), resources names from
- * nameIndex, range, now, firstStored, t, language, onRange }.
+ * nameIndex, range, mode, now, firstStored, t, language, onRange, onMode }.
  */
-export function renderReport(root, { matches: stored, resources = [], names, range, now, t, language, onRange, onShare = null }) {
-    const all = stored.map(readMatch)
-    const firstStored = all.reduce((min, match) => (match.end !== null && (min === null || match.end < min) ? match.end : min), null)
-    const selection = selectRange(all, range, now)
+export function renderReport(root, { matches: stored, resources = [], names, range, mode = 'all', now, t, language, onRange, onMode = () => {}, onShare = null }) {
+    const every = stored.map(readMatch)
+    const all = every.filter(inMode(mode))
+    const firstStored = every.reduce((min, match) => (match.end !== null && (min === null || match.end < min) ? match.end : min), null)
+    // The window (and the latest season) comes from every mode, so Solo on "latest season"
+    // shows that season's solo matches, never an older season's.
+    const span = selectRange(every, range, now)
+    const selection = { ...span, matches: span.matches.filter(inMode(mode)) }
     const { matches } = selection
     const percent = new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 0 })
     const integer = new Intl.NumberFormat(language)
@@ -49,11 +57,22 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         button.addEventListener('click', () => onRange(key))
         switcher.append(button)
     }
-    const head = el('div', 'report-head', el('h2', '', t('report.heading')), switcher)
+    const modeSwitch = el('div', 'range-switch slider mode-switch')
+    modeSwitch.setAttribute('role', 'group')
+    modeSwitch.setAttribute('aria-label', t('modeView.label'))
+    for (const key of MODES) {
+        const button = el('button', '', t(`modeView.${key}`))
+        button.type = 'button'
+        button.setAttribute('aria-pressed', String(key === mode))
+        button.addEventListener('click', () => onMode(key))
+        modeSwitch.append(button)
+    }
+    const head = el('div', 'report-head', el('h2', '', t('report.heading')), switcher, modeSwitch)
 
     if (!matches.length) {
-        root.replaceChildren(head, el('p', 'note', t('report.empty')))
+        root.replaceChildren(head, el('p', 'note', t(mode === 'all' ? 'report.empty' : 'report.emptyMode')))
         attachSlider(switcher, 'range')
+        attachSlider(modeSwitch, 'mode')
         return
     }
 
@@ -304,7 +323,7 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         const card = {
             kicker: 'BATTLE REPORT',
             title: t('app.title'),
-            period: `${t(`range.${range}`)} · ${sampleText('eval.sample')}`,
+            period: [t(`range.${range}`), mode === 'all' ? null : t(`modeView.${mode}`), sampleText('eval.sample')].filter(Boolean).join(' · '),
             notEnough: figures.enough ? null : t('report.notEnough', { n: integer.format(figures.sample) }),
             ...shareFields(),
             grade: letterGrade && figures.enough ? letterGrade : null,
@@ -328,8 +347,9 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
         head.append(share)
     }
 
-    root.replaceChildren(head, el('div', 'report-top', evaluation, radarBlock), tiles, activity, most, calibrationBlock(all, resources, t, stored))
+    root.replaceChildren(head, el('div', 'report-top', evaluation, radarBlock), tiles, activity, most, calibrationBlock(every, resources, t, stored))
     attachSlider(switcher, 'range')
+    attachSlider(modeSwitch, 'mode')
     placePill = attachSlider(tabSwitch, 'style')
 }
 

@@ -4,10 +4,12 @@
 // Nothing here reads uids, names, match ids or times into the payload: every value is a
 // proportion, a bucket or a coarsened quantile, under keys from fixed lists.
 
-import { dayKey, nameIndex, rated, readMatch, synergyPoints } from './report-core.js'
+import { SOLO_ROUND_CAP, dayKey, nameIndex, rated, readMatch, synergyPoints } from './report-core.js'
 
 // 2 (2026-12-14): synergy counts 绝技 at half weight (SYNERGY_WEIGHT in report-core.js).
-export const SCHEMA = 2
+// 3 (2026-12-15): time per round and results split by solo / team, which the radar now
+// scores on separate scales; same kinds of figures, so consent stays at version 1.
+export const SCHEMA = 3
 export const CONSENT_VERSION = 1 // bump when the payload changes: everyone is asked again
 export const CONSENT_KEY = 'abr.calib'
 export const MIN_RATED = 10 // no upload below this many rated matches
@@ -66,6 +68,31 @@ export function quartiles(values, bound) {
     // Nearest rank, as report-core's calibration() takes its percentiles.
     const at = p => sorted[Math.min(sorted.length - 1, Math.floor(p * (sorted.length - 1) + 0.5))]
     return { p25: significant(at(0.25)), p50: significant(at(0.5)), p75: significant(at(0.75)) }
+}
+
+/** Per mode (SINGLE, MULTI), quartiles of the values `pick` returns; OTHER is left out. */
+function byMode(games, pick, bound) {
+    const out = {}
+    for (const mode of MODES) {
+        const q = quartiles(games.filter(match => match.mode === mode).map(pick).filter(value => value !== null), bound)
+        if (q) out[mode] = q
+    }
+    return Object.keys(out).length ? out : null
+}
+
+/** Result shares per mode with at least MIN_STRATUM matches (possibly empty). */
+function resultsByMode(games) {
+    const out = {}
+    for (const mode of MODES) {
+        const list = games.filter(match => match.mode === mode)
+        if (list.length < MIN_STRATUM) continue
+        out[mode] = proportions({
+            cleared: list.filter(match => match.won === true).length,
+            interrupted: list.filter(match => match.won === false).length,
+            unknown: list.filter(match => match.won === null).length
+        })
+    }
+    return out
 }
 
 /** Per difficulty key, quartiles of the values `pick` returns (null values skipped). */
@@ -180,7 +207,12 @@ export function calibrationPayload(stored, resources = []) {
         roundsInterrupted: quartiles(withRounds.filter(match => match.won === false).map(match => match.rounds), BOUNDS.roundsInterrupted),
         secondsPerRoundByDifficulty: byDifficulty(withRounds, secondsPerRound, BOUNDS.secondsPerRound),
         killsPerRoundByDifficulty: byDifficulty(withRounds, killsPerRound, BOUNDS.killsPerRound),
-        roundsCleared: byDifficulty(withRounds, match => (match.won === true ? match.rounds : null), BOUNDS.roundsInterrupted)
+        roundsCleared: byDifficulty(withRounds, match => (match.won === true ? match.rounds : null), BOUNDS.roundsInterrupted),
+        // Outside 极速, as the radar's Tempo; solo capped as the radar caps it.
+        secondsPerRoundByMode: byMode(withRounds.filter(match => match.difficulty !== 'FAST'),
+            match => (match.duration === null ? null : match.mode === 'SINGLE'
+                ? Math.min(match.duration / match.rounds, SOLO_ROUND_CAP) : match.duration / match.rounds),
+            BOUNDS.secondsPerRound)
     }
     return {
         schema: SCHEMA,
@@ -193,6 +225,7 @@ export function calibrationPayload(stored, resources = []) {
             interrupted: games.filter(match => match.won === false).length,
             unknown: games.filter(match => match.won === null).length
         }),
+        resultsByMode: resultsByMode(games),
         stats: Object.fromEntries(Object.entries(stats).filter(([, value]) => value !== null))
     }
 }

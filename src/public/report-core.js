@@ -19,7 +19,14 @@ const DIFFICULTY_INDEX = { TRAINING: 0, FUNNY: 1, NORMAL: 2, HARD: 3, ABYSS: 4 }
  * each scale moved 4/14 of the way to the cohort median; `src/calibration-anchors.js`).
  */
 export const ANCHORS = {
-    tempo: [[394, 0], [294, 25], [214, 55], [154, 80], [104, 100]], // seconds per round outside 极速
+    tempo: [[394, 0], [294, 25], [214, 55], [154, 80], [104, 100]], // seconds per round outside 极速, team
+    // Solo (2026-12-15, first guesses until schema-3 uploads split by mode): solo prep has no
+    // timer and can be paused, so solo time per round is thinking time, longer and open-ended.
+    // It is read as the median match, each capped at SOLO_ROUND_CAP, on its own wider scale.
+    tempoSolo: [[780, 0], [540, 25], [330, 55], [220, 80], [140, 100]],
+    // Clear rate (shrunk towards one half as for team): solo runs end early far more often,
+    // so a solo clear rate counts for more than the same team rate. Team stays the rate itself.
+    winSolo: [[0, 0], [0.3, 40], [0.5, 62], [0.75, 86], [1, 100]],
     // Synergy and Build leave out 极速: its 9-round runs end before alliances stack and
     // squads merge, so mixing it in would measure how often one plays 极速 (calibration v3:
     // 52 of 64 clears were 极速). Medians below are the user's 终极 matches.
@@ -32,6 +39,13 @@ export const ANCHORS = {
     activityPerDay: [[1, 0], [3, 35], [6, 65], [10, 90], [15, 100]] // matches per active day (median 5)
 }
 export const GRADES = [['S', 75], ['A', 60], ['B', 45], ['C', -Infinity]]
+
+// Seconds per round above this in one solo match count as this: a paused match does not
+// keep adding. Also below the scale's zero, so solo Tempo never falls to 0 from pauses.
+export const SOLO_ROUND_CAP = 600
+/** Solo and team are scored on their own scales; anything not SINGLE is timed like team. */
+export const isSolo = match => match.mode === 'SINGLE'
+const MODE_MIN = 3 // timed matches a mode needs before Tempo scores it; Win scores any mode
 
 // ---------- reading one match ----------
 
@@ -174,6 +188,12 @@ export function scale(value, anchors) {
     return points.at(-1)[1]
 }
 
+/** Scores weighted by their n: { score }. Falsy parts are left out. */
+const blend = parts => {
+    const used = parts.filter(Boolean)
+    const n = used.reduce((sum, part) => sum + part.n, 0)
+    return { score: used.reduce((sum, part) => sum + part.score * part.n, 0) / n }
+}
 const mean = values => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
 const median = values => {
     if (!values.length) return null
@@ -203,7 +223,21 @@ export function radar(matches, { from, to, firstStored = null, charBonds = new M
     const known = games.filter(match => match.won !== null)
     const wins = known.filter(match => match.won).length
     const axes = {}
-    axes.win = known.length ? { value: wins / known.length, score: 100 * (wins + 2.5) / (known.length + 5) } : null
+    // Win and Tempo: solo and team each on their own scale, then weighted by match count, so
+    // a player of one mode is never measured by the other's (docs/play-style-v2.md, "Modes").
+    // Each mode takes its share of the 5 pseudo-matches, so a mixed player is not shrunk twice.
+    const winOf = (list, anchors) => {
+        const n = list.length
+        const prior = 5 * n / known.length
+        const shrunk = (list.filter(match => match.won).length + prior / 2) / (n + prior)
+        return { n, score: anchors ? scale(shrunk, anchors) : 100 * shrunk }
+    }
+    const knownSolo = known.filter(isSolo)
+    const knownTeam = known.filter(match => !isSolo(match))
+    axes.win = known.length ? {
+        value: wins / known.length,
+        ...blend([knownSolo.length && winOf(knownSolo, ANCHORS.winSolo), knownTeam.length && winOf(knownTeam, null)])
+    } : null
 
     const difficulty = games.map(match => DIFFICULTY_INDEX[match.difficulty]).filter(value => value !== undefined)
     axes.challenge = difficulty.length ? { value: mean(difficulty), score: mean(difficulty) / 4 * 100 } : null
@@ -216,8 +250,22 @@ export function radar(matches, { from, to, firstStored = null, charBonds = new M
     }
     // 极速 rounds are short by design, so tempo looks only at the other difficulties.
     const timed = withRounds.filter(match => match.duration !== null && match.difficulty !== 'FAST')
-    const perRound = timed.length >= 5 ? ratio(timed, match => match.duration) : null
-    axes.tempo = perRound === null ? null : { value: perRound, score: scale(perRound, ANCHORS.tempo) }
+    const timedSolo = timed.filter(isSolo)
+    const timedTeam = timed.filter(match => !isSolo(match))
+    const soloPerRound = timedSolo.length >= MODE_MIN
+        ? median(timedSolo.map(match => Math.min(match.duration / match.rounds, SOLO_ROUND_CAP))) : null
+    const teamPerRound = timedTeam.length >= MODE_MIN ? ratio(timedTeam, match => match.duration) : null
+    const tempoParts = [
+        soloPerRound !== null && { n: timedSolo.length, value: soloPerRound, score: scale(soloPerRound, ANCHORS.tempoSolo) },
+        teamPerRound !== null && { n: timedTeam.length, value: teamPerRound, score: scale(teamPerRound, ANCHORS.tempo) }
+    ]
+    const tempoCount = tempoParts.reduce((sum, part) => sum + (part ? part.n : 0), 0)
+    // value: seconds per round of the larger mode (each mode reads it its own way).
+    axes.tempo = tempoCount >= 5 ? {
+        value: tempoParts.filter(Boolean).sort((a, b) => b.n - a.n)[0].value,
+        solo: soloPerRound, team: teamPerRound,
+        ...blend(tempoParts)
+    } : null
 
     // Synergy: the tiers a match's alliances reached (see allianceTier). Core and additional
     // alliances count alike, since a build can win on additional ones alone; 绝技 counts
@@ -299,13 +347,16 @@ function tenacityTier(games) {
     const known = games.filter(match => match.won !== null)
     if (known.length < 5) return null
     const rate = known.filter(match => !match.won).length / known.length
-    if (rate < 0.15) return tierOf('finisher', 2)
+    // Solo runs are interrupted far more often, so both bars rise with the solo share
+    // (first guesses: finisher under 15% team / 30% solo, reset-prone from 25% / 40%).
+    const solo = shareOf(known.filter(isSolo).length, known.length)
+    if (rate < 0.15 + 0.15 * solo) return tierOf('finisher', 2)
     // When an interruption happened needs its round count.
     const interrupted = known.filter(match => !match.won && match.rounds !== null)
     const typical = typicalRounds(games)
     if (interrupted.length < 3 || !typical) return null
     const early = shareOf(interrupted.filter(match => match.rounds <= typical(match.difficulty) / 3).length, interrupted.length)
-    if (rate >= 0.25 && early >= 0.65) return tierOf('reroller', 2)
+    if (rate >= 0.25 + 0.15 * solo && early >= 0.65) return tierOf('reroller', 2)
     if (early < 0.35) return tierOf('bitter', 1)
     return tierOf('pragmatic', 0)
 }

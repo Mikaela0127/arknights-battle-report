@@ -356,3 +356,42 @@ test('allianceStyle: core alliances only, focus, depth, top alliances and gates'
     const local = [...loyal.slice(0, 2), withBonds(9, ['yanShip'], { modeType: 'LOCAL' }), make(10, { bondInfo: null })]
     assert.equal(allianceStyle(local, axes).n, 2)
 })
+
+test('solo tempo: median match, each capped, on its own scale, so pauses never reach 0', () => {
+    const slow = i => make(i, { passRound: 10, gameStartTs: Math.floor((NOW - i * 6 * HOUR) / 1000) - 10 * 900 })
+    const paused = make(99, { passRound: 10, gameStartTs: Math.floor((NOW - 99 * 6 * HOUR) / 1000) - 5 * HOUR / 1000 })
+    const solo = [...Array.from({ length: 6 }, (_, i) => slow(i)), paused]
+    const tempo = radar(solo, selectRange(solo, 'all', NOW)).axes.tempo
+    assert.equal(tempo.solo, 600) // 900 s a round, capped
+    assert.ok(tempo.score > 15)
+    // The same matches played as team keep the timed scale: 900 s a round scores 0 there.
+    const team = solo.map(match => ({ ...match, mode: 'MULTI' }))
+    assert.equal(radar(team, selectRange(team, 'all', NOW)).axes.tempo.score, 0)
+})
+
+test('win and tempo blend solo and team by match count', () => {
+    const half = (mode, offset) => Array.from({ length: 8 }, (_, i) => ({ ...make(offset + i, { completeState: i % 2 }), mode }))
+    const solo = half('SINGLE', 0)
+    const team = half('MULTI', 20)
+    const score = list => radar(list, selectRange(list, 'all', NOW)).axes.win.score
+    assert.ok(score(solo) > score(team)) // the same 50% clear rate counts for more alone
+    assert.equal(score(team), 50)
+    const both = [...solo, ...team]
+    assert.ok(Math.abs(score(both) - (score(solo) + score(team)) / 2) < 1e-9)
+    assert.equal(radar(both, selectRange(both, 'all', NOW)).axes.win.value, 0.5)
+})
+
+test('tenacity allows more interrupted runs when playing alone', () => {
+    const runs = mode => Array.from({ length: 12 }, (_, i) => ({ ...make(i, i % 4 ? {} : { completeState: 0, passRound: 9 }), mode }))
+    const tier = list => playStyle(list, radar(list, selectRange(list, 'all', NOW)).axes).dims.tenacity?.tier
+    assert.equal(tier(runs('SINGLE')), 'finisher') // 25% interrupted, under the solo bar of 30%
+    assert.notEqual(tier(runs('MULTI')), 'finisher')
+})
+
+test('win smoothing is shared between modes, so adding perfect solo runs never lowers it', () => {
+    const runs = (mode, n, offset) => Array.from({ length: n }, (_, i) => ({ ...make(offset + i), mode }))
+    const score = list => radar(list, selectRange(list, 'all', NOW)).axes.win.score
+    const team = runs('MULTI', 10, 0)
+    assert.ok(Math.abs(score(team) - 100 * 12.5 / 15) < 1e-9) // one mode: the old (wins + 2.5) / (n + 5)
+    assert.ok(score([...runs('MULTI', 5, 0), ...runs('SINGLE', 5, 10)]) > score(team))
+})

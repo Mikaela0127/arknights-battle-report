@@ -20,7 +20,9 @@ import { ANCHORS } from './public/report-core.js'
 export const K = 10
 export const MIN_PLAYERS = 3
 const CENTRE_SCORE = 55
-const ROUNDING = { tempo: 1, synergy: 0.1, build: 0.01 }
+// winSolo is a figure only: a clear-rate scale is not an open-ended measure to shift, so its
+// anchors are set by hand from the printed cohort median.
+const ROUNDING = { tempo: 1, tempoSolo: 1, synergy: 0.1, build: 0.01 }
 // Difficulties whose rounds count for Tempo: every upload key but 极速 (FAST).
 const TEMPO_DIFFICULTIES = ['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'OTHER']
 
@@ -55,8 +57,18 @@ export function playerFigures(payload) {
         weighted += share * value
         weight += share
     }
+    // Schema 3 splits by mode: Tempo is then the team figure, and solo gets its own.
+    const split = payload?.schema >= 3
+    const byMode = split && isRecord(stats.secondsPerRoundByMode) ? stats.secondsPerRoundByMode : null
+    const team = byMode && Object.hasOwn(byMode, 'MULTI') ? p50(byMode.MULTI) : null
+    const soloResults = split && isRecord(payload.resultsByMode) && isRecord(payload.resultsByMode.SINGLE)
+        ? payload.resultsByMode.SINGLE : null
+    const [cleared, interrupted] = soloResults ? [finite(soloResults.cleared), finite(soloResults.interrupted)] : [null, null]
+    const decided = cleared !== null && interrupted !== null ? cleared + interrupted : 0
     return {
-        tempo: weight > 0 ? finite(weighted / weight) : null,
+        tempo: split ? team : weight > 0 ? finite(weighted / weight) : null,
+        tempoSolo: byMode && Object.hasOwn(byMode, 'SINGLE') ? p50(byMode.SINGLE) : null,
+        winSolo: decided > 0 ? cleared / decided : null,
         synergy: payload?.schema >= 2 ? p50(stats.synergy) : null,
         build: p50(stats.squadQuality)
     }
@@ -84,7 +96,7 @@ export function blend(anchors, cohort, n, step, k = K) {
 export function recompute(rows, current = ANCHORS) {
     const figures = rows.map(row => playerFigures(row?.payload))
     const result = { players: rows.length, measures: {} }
-    for (const measure of Object.keys(ROUNDING)) {
+    for (const measure of Object.keys(ROUNDING).filter(key => current[key])) {
         const values = figures.map(figure => figure[measure]).filter(value => finite(value) !== null).sort((a, b) => a - b)
         const cohort = median(values)
         const middle = centre(current[measure])
@@ -114,6 +126,8 @@ async function main() {
         console.log(`  old ${JSON.stringify(ANCHORS[measure])}`)
         console.log(`  new ${JSON.stringify(figure.anchors)}${figure.changed ? '' : ' (unchanged: too few players)'}`)
     }
+    const solo = rows.map(row => playerFigures(row?.payload).winSolo).filter(value => value !== null)
+    console.log(`\nwinSolo (solo clear rate, raw): players ${solo.map(value => Number(value.toFixed(2))).join(', ')}; median ${median(solo) === null ? '—' : Number(median(solo).toFixed(2))}; set ANCHORS.winSolo by hand`)
     console.log('\nactivityPerDay: unchanged (uploads carry only a coarse per-day bucket)')
 }
 

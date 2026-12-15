@@ -26,8 +26,8 @@ test('playerFigures weights tempo by non-极速 difficulty share', () => {
     // Schema 1 counted 绝技 at full weight: its synergy is left out.
     assert.equal(playerFigures({ schema: 1, stats: { synergy: q(6), squadQuality: q(0.3) } }).synergy, null)
     assert.deepEqual(playerFigures({ difficulties: { FAST: 1 }, stats: { secondsPerRoundByDifficulty: { FAST: q(60) } } }),
-        { tempo: null, synergy: null, build: null })
-    assert.deepEqual(playerFigures(null), { tempo: null, synergy: null, build: null })
+        { tempo: null, tempoSolo: null, winSolo: null, synergy: null, build: null })
+    assert.deepEqual(playerFigures(null), { tempo: null, tempoSolo: null, winSolo: null, synergy: null, build: null })
     // Negative or unknown shares, unknown difficulties and overflow are left out.
     assert.equal(playerFigures({ difficulties: { ABYSS: -1, HARD: 1 }, stats: { secondsPerRoundByDifficulty: { ABYSS: q(900), HARD: q(100) } } }).tempo, 100)
     assert.equal(playerFigures({ difficulties: JSON.parse('{"__proto__": 1, "TOWER": 1}'), stats: { secondsPerRoundByDifficulty: JSON.parse('{"__proto__": {"p50": 9}, "TOWER": {"p50": 9}}') } }).tempo, null)
@@ -57,4 +57,28 @@ test('recompute leaves a measure alone below three players', () => {
     assert.equal(result.measures.tempo.changed, false)
     assert.deepEqual(result.measures.tempo.anchors, current.tempo)
     assert.deepEqual(result.measures.build.anchors, [[0.1, 0], [0.29, 55], [0.48, 100]]) // shift 0.0023 rounds away
+})
+
+test('schema 3 takes Tempo from team matches and adds solo tempo and clear rate', () => {
+    const q = p50 => ({ p25: p50, p50, p75: p50 })
+    const figures = playerFigures({
+        schema: 3,
+        difficulties: { HARD: 1 },
+        resultsByMode: { SINGLE: { cleared: 0.45, interrupted: 0.45, unknown: 0.1 } },
+        stats: { secondsPerRoundByDifficulty: { HARD: q(250) }, secondsPerRoundByMode: { SINGLE: q(400), MULTI: q(180) } }
+    })
+    assert.equal(figures.tempo, 180)
+    assert.equal(figures.tempoSolo, 400)
+    assert.equal(figures.winSolo, 0.5)
+})
+
+test('schema 3 never falls back to mixed tempo, and needs both solo result shares', () => {
+    const q = p50 => ({ p25: p50, p50, p75: p50 })
+    const figures = playerFigures({
+        schema: 3, difficulties: { HARD: 1 },
+        resultsByMode: { SINGLE: { interrupted: 0.5, unknown: 0.5 } },
+        stats: { secondsPerRoundByDifficulty: { HARD: q(250) } }
+    })
+    assert.equal(figures.tempo, null)
+    assert.equal(figures.winSolo, null)
 })

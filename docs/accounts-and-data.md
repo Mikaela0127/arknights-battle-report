@@ -314,3 +314,8 @@ Answered 2026-12-13:
   server stores the snapped values, not what was sent.
 - **Code:** `src/calibration-validate.js` (server) and `src/public/calibration.js`
   (browser).
+- **Schema 3 (2026-12-15):** adds `resultsByMode` (result shares for `SINGLE` and
+  `MULTI`, each only from 3 matches) and `stats.secondsPerRoundByMode` (quartiles outside
+  极速, solo capped at 600 s as the radar caps it). Same kinds of figures as before, so
+  the consent version stays 1. Schemas 1 and 2 are still accepted.
+  `src/calibration-anchors.js` then reads Tempo from team only and adds solo figures.

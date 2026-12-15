@@ -43,9 +43,9 @@ const resources = [{ seasonId: 'season-xy', versionId: 'V3_1', fetchedAt: 1, dat
     chars: [{ charId: 'char_secret_op', name: 'Secret Operator', bonds: ['yanShip'] }]
 } }]
 
-const TOP_KEYS = ['difficulties', 'matchTier', 'modes', 'perActiveDay', 'results', 'schema', 'stats']
+const TOP_KEYS = ['difficulties', 'matchTier', 'modes', 'perActiveDay', 'results', 'resultsByMode', 'schema', 'stats']
 const STAT_KEYS = new Set(['killsPerRound', 'secondsPerRound', 'activeAlliances', 'topLayer', 'squadQuality', 'squadSize',
-    'synergy', 'roundsInterrupted', 'secondsPerRoundByDifficulty', 'killsPerRoundByDifficulty', 'roundsCleared'])
+    'synergy', 'roundsInterrupted', 'secondsPerRoundByDifficulty', 'killsPerRoundByDifficulty', 'roundsCleared', 'secondsPerRoundByMode'])
 const BY_DIFFICULTY = ['secondsPerRoundByDifficulty', 'killsPerRoundByDifficulty', 'roundsCleared']
 const DIFFICULTY_KEYS = new Set(['FUNNY', 'NORMAL', 'HARD', 'ABYSS', 'FAST', 'OTHER'])
 
@@ -55,7 +55,7 @@ const isQ = q => q && Object.keys(q).sort().join() === 'p25,p50,p75' && q.p25 <=
 
 function assertSpec(payload) {
     assert.deepEqual(Object.keys(payload).sort(), TOP_KEYS)
-    assert.equal(payload.schema, 2)
+    assert.equal(payload.schema, 3)
     assert.ok(['10-24', '25-49', '50-99', '100+'].includes(payload.matchTier))
     assert.ok(['1', '2-3', '4-7', '8+'].includes(payload.perActiveDay))
     const modes = Object.keys(payload.modes)
@@ -72,7 +72,11 @@ function assertSpec(payload) {
     }
     for (const [key, value] of Object.entries(payload.stats)) {
         assert.ok(STAT_KEYS.has(key), key)
-        if (BY_DIFFICULTY.includes(key)) {
+        if (key === 'secondsPerRoundByMode') {
+            const keys = Object.keys(value)
+            assert.ok(keys.length >= 1 && keys.every(mode => ['SINGLE', 'MULTI'].includes(mode)), keys.join())
+            for (const mode of keys) assert.ok(isQ(value[mode]), `${key}.${mode}`)
+        } else if (BY_DIFFICULTY.includes(key)) {
             const keys = Object.keys(value)
             assert.ok(keys.length >= 1 && keys.length <= 5)
             for (const difficulty of keys) {
@@ -109,6 +113,8 @@ test('the payload has exactly the spec keys and valid values', () => {
     assert.ok(payload.stats.roundsInterrupted)
     assert.ok(payload.stats.synergy)
     assert.ok(payload.stats.squadQuality.p50 <= 1)
+    assert.deepEqual(Object.keys(payload.resultsByMode).sort(), ['MULTI', 'SINGLE'])
+    assert.deepEqual(Object.keys(payload.stats.secondsPerRoundByMode).sort(), ['MULTI', 'SINGLE'])
     assert.ok(new TextEncoder().encode(JSON.stringify({ secret: 'a'.repeat(64), payload })).length < 4096)
 })
 

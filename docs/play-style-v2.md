@@ -70,6 +70,24 @@ and landslide titles for non-core alliances.
 ## Grade
 S/A/B/C stays on the card, unchanged (see Decisions).
 
+## Modes (player request, 2026-12-15)
+Solo runs end early far more often, and solo prep has no timer and can be paused, so a
+solo player was measured by the team standard: low Win, and Tempo at 0.
+- Win and Tempo are scored per mode (solo = `SINGLE`, team = everything else rated),
+  then weighted by match count. Win scores any mode with a result; for Tempo a mode
+  counts from 3 timed matches, and the modes that count need 5 together.
+- Win smoothing splits the 5 pseudo-matches between the modes by match count, so a
+  player of one mode gets the old (wins + 2.5) / (n + 5).
+- Team keeps the old rules: smoothed rate, and total time over total rounds.
+- Solo Win maps the smoothed rate through `ANCHORS.winSolo` (0.5 scores 62).
+- Solo Tempo takes the median match's seconds per round, each match capped at 600 s,
+  on `ANCHORS.tempoSolo` (330 s scores 55; the cap still scores about 19, never 0).
+- D2 Tenacity: both bars rise by 15 points times the solo share of results.
+- The other axes read every mode on one scale.
+- The report has an Overall / Solo / Team switch (approved 2026-12-15): Solo or Team
+  narrows every block and the share image to that mode; Overall is the blend above.
+- Solo scales are first guesses; calibration schema 3 uploads split by mode to fix them.
+
 ## Decisions (owner, 2026-12-14)
 1. Wording: a stable seed plus a "換個說法" button that cycles the synonyms; the share
    image follows the wording on screen.
