@@ -438,7 +438,7 @@ const spaced = text => [...String(text)].join(' ')
  */
 export function wrap(ctx, text, width) {
     const cjk = '\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF'
-    const tokens = String(text).match(new RegExp(`[${cjk}][、。，．,.!?！？：；」』）)\\]】]*|[^\\s${cjk}]+\\s*|\\s+`, 'g')) ?? []
+    const tokens = String(text).match(new RegExp(`[\u201C\u2018「『（【]*[${cjk}][、。，．,.!?！？：；」』）)\\]】\u201D\u2019]*|[^\\s${cjk}]+\\s*|\\s+`, 'g')) ?? []
     const lines = []
     let current = ''
     for (const token of tokens) {

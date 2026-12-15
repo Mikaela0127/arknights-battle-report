@@ -98,16 +98,17 @@ export function renderReport(root, { matches: stored, resources = [], names, ran
     const describeAlliance = offset => {
         const choose = chooser(offset)
         if (ally.n < 3 || !ally.focus) return { title: choose('ally.onboarding', 'ally.title'), lines: [choose('ally.line.onboarding', 'ally.line')] }
-        // Every focus line may name the leading core alliances: {alliance} and {share} for
-        // the first, {second} for the runner-up, {count} for how many were played.
+        // Every focus title and line may name the leading core alliances: {alliance} and
+        // {share} for the first, {second} and {secondShare} for the runner-up, {count} for
+        // how many were played.
         const favourite = {
             ...(ally.top[0] ? { alliance: name(names.alliances, ally.top[0].id), share: percent.format(ally.top[0].share) } : {}),
-            ...(ally.top[1] ? { second: name(names.alliances, ally.top[1].id) } : {}),
+            ...(ally.top[1] ? { second: name(names.alliances, ally.top[1].id), secondShare: percent.format(ally.top[1].share) } : {}),
             count: integer.format(ally.coreCount)
         }
         const noun = ally.qu && nationName ? t('style.quNation', { nation: nationName })
             : nationName ? t(`style.landslide.${ally.nation}`)
-                : choose(`ally.noun.${ally.focus.tier}`, 'ally.noun')
+                : choose(`ally.noun.${ally.focus.tier}`, 'ally.noun', favourite)
         const lead = ally.leads[0] ?? null
         const title = lead ? t('style.name', { modifier: choose(`ally.mod.${lead}.${ally[lead].tier}`, 'ally.mod'), noun }) : noun
         const lines = [

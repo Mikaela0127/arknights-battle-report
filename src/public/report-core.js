@@ -482,19 +482,32 @@ export function allianceStyle(matches, axes, { allianceKind = new Map(), charBon
     }
     if (n < 3) return result
 
-    // Focus: how one core alliance stands out among the ten (owner, 2026-12-14). Shares
+    // Focus: how one core alliance stands out among the ten (owner, 2026-12-14/15). Shares
     // here are of core-alliance appearances, so an even spread puts each near 10%; with
     // fewer appearances than matches, matches are the base, so coreless matches still
-    // dilute. Loyal and favourite also need a lead over the runner-up (ties and small
-    // rotations stay balanced); roamer needs a near-even spread over eight or more
-    // (effective number of alliances 1 / sum(p^2) of at least 7).
+    // dilute. Loyal needs a clear absolute lead. Favourite compares the top alliance with
+    // the mean of the other core alliances (unplayed ones count as zero), not only with
+    // the runner-up, so one alliance ahead of a scattered field is still named. Two close
+    // leaders ahead of the rest make a pair (duo), named together in the title. Leads
+    // also need two matches' margin, so a single match never decides. Roamer needs a
+    // near-even spread over eight or more (effective number 1 / sum(p^2) of at least 7).
+    // Every comparison runs on whole match counts, so an exact ratio (22 against 20 is
+    // 1.1x) never loses to floating-point rounding.
     const withAny = withBonds.filter(match => coreOf(match).length).length
     const total = ranked.reduce((sum, entry) => sum + entry.n, 0)
-    const [first = 0, second = 0] = ranked.map(entry => shareOf(entry.n, Math.max(total, n)))
+    const base = Math.max(total, n)
+    const coreKinds = Math.max(Object.keys(NATIONS).length, ranked.length)
+    const [first = 0, second = 0, third = 0] = ranked.map(entry => entry.n)
     const effective = total ? 1 / ranked.reduce((sum, entry) => sum + shareOf(entry.n, total) ** 2, 0) : 0
-    if (shareOf(withAny, n) < 0.3) result.focus = tierOf('bare', 2)
-    else if (first >= 0.4 && first >= 1.2 * second) result.focus = tierOf('loyal', first >= 0.6 ? 3 : 2)
-    else if ((first >= 0.22 && first >= 1.25 * second) || (first >= 0.15 && first >= 1.4 * second)) result.focus = tierOf('favourite', 1)
+    const loyal = 5 * first >= 2 * base && 5 * first >= 6 * second && first - second >= 2
+    const duo = 5 * second >= 4 * first && 10 * second >= base && 10 * second >= 13 * third && second - third >= 2 &&
+        2 * (coreKinds - 2) * second >= 3 * (total - first - second)
+    const favourite = 25 * first >= 3 * base && 2 * (coreKinds - 1) * first >= 3 * (total - first) &&
+        10 * first >= 11 * second && first - second >= 2
+    if (10 * withAny < 3 * n) result.focus = tierOf('bare', 2)
+    else if (loyal) result.focus = tierOf('loyal', 5 * first >= 3 * base ? 3 : 2)
+    else if (duo) result.focus = tierOf('duo', 1)
+    else if (favourite) result.focus = tierOf('favourite', 1)
     else if (ranked.length >= 8 && effective >= 7) result.focus = tierOf('roamer', 2)
     else result.focus = tierOf('balanced', 0)
     const share = top[0]?.share ?? 0

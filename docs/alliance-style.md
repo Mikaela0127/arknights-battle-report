@@ -17,6 +17,14 @@ near-even spread. Depth thresholds rose, since core alliances come into their ow
 tier 2 and most players aim for it. The top list gained an additional-alliance column,
 and the balanced and roamer lines name the leading alliances.
 
+Revised on 2026-12-15 (owner): a player whose top three were 15/13/12% of 100 matches
+came out balanced, because the favourite rule compared the top alliance only with the
+runner-up. Favourite now compares it with the mean of the other core alliances; two
+close leaders ahead of the rest become a pair (duo) named together; loyal, favourite
+and duo titles name their alliances. Leads need two matches' margin, so one match
+never decides. All comparisons run on whole match counts, so exact ratios are not lost
+to rounding.
+
 ## What moved
 - The nation title (landslide) and its line leave the overall title; the overall noun is
   always 區 or the co-op prefix plus the doctrine noun.
@@ -33,14 +41,15 @@ onboarding title. A core alliance is `bondType` 1 in the season metadata or one 
 ## Dimensions
 | Dim | Data | Tiers (first match wins) | Rank |
 |---|---|---|---|
-| Focus (noun) | p = each core alliance's share of core-alliance appearances (a match can have several; an even spread is about 10% each; the base is never below the match count, so coreless matches dilute); distinct core alliances; effective number 1 / sum(p^2) | bare: a core alliance active in < 30% of matches · loyal: top p >= 40% and >= 1.2x the runner-up · favourite: top p >= 22% and >= 1.25x, or >= 15% and >= 1.4x the runner-up · roamer: >= 8 alliances and effective number >= 7 · balanced | bare 2, loyal 2 (3 at >= 60%), favourite 1, roamer 2, balanced 0 |
+| Focus (noun) | p = each core alliance's share of core-alliance appearances (a match can have several; an even spread is about 10% each; the base is never below the match count, so coreless matches dilute); distinct core alliances; effective number 1 / sum(p^2) | bare: a core alliance active in < 30% of matches · loyal: top p >= 40%, >= 1.2x and 2 matches ahead of the runner-up · duo: second >= 0.8x first, second >= 10%, >= 1.3x and 2 matches ahead of the third, >= 1.5x the mean of the other eight (unplayed count as 0) · favourite: top p >= 12%, >= 1.5x the mean of the other nine, >= 1.1x and 2 matches ahead of the runner-up · roamer: >= 8 alliances and effective number >= 7 · balanced | bare 2, loyal 2 (3 at >= 60%), duo 1, favourite 1, roamer 2, balanced 0 |
 | Depth (modifier) | share of matches where a core alliance reached tier 2 (six operators); outside 极速, only matches whose final squad shows every core tier, at least 3; none for bare | deep >= 70% · light < 30% · steady | 2 / 2 / 0 |
 
 - Title: the depth modifier, or the noun alone when depth is not rated.
 - Nation title: the landslide replaces the noun; with 區 as well, `{nation}大區`.
 - Lines: the focus line (the landslide line when a nation leads), then depth. Every focus
   line may name the top core alliance (`{alliance}`, `{share}` of matches), the runner-up
-  (`{second}`) and the number played (`{count}`); balanced names two, roamer the top one.
+  (`{second}`, `{secondShare}`) and the number played (`{count}`); balanced and duo name
+  two, roamer the top one. Loyal and favourite nouns name the top alliance, duo nouns both.
 - Wording uses the same seed and reword button as the overall tab; the button rewords both.
 
 ## Statistics

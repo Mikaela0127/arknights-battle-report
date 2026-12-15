@@ -1,6 +1,6 @@
 # Arknights Report
 
-English | [繁體中文](README.zh-Hant.md)
+English | [繁體中文](README.zh-Hant.md) | [简体中文](README.zh-Hans.md)
 
 Two small web pages that read **your own** Arknights records from Skland (森空岛), keep
 them in your browser, and turn them into reports:

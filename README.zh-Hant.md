@@ -1,6 +1,6 @@
 # 明日方舟戰報（Arknights Report）
 
-[English](README.md) | 繁體中文
+[English](README.md) | 繁體中文 | [简体中文](README.zh-Hans.md)
 
 兩個小網頁，從森空島讀取**你自己的**明日方舟紀錄，存在你的瀏覽器裡，整理成報告：
 
