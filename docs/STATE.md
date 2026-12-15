@@ -1,22 +1,19 @@
 # State: arknights-report
 
 ## Working on / how far
-- Live: binding, archive, report, backups, calibration upload, play style v2 with 總評 /
-  盟約 tabs (`docs/alliance-style.md`), the locked design (`docs/design-system.md`).
+- Live: binding, archive, report, backups, calibration upload, play style v2, locked design.
 - 集成戰略 v1 live (`docs/rogue-report.md`): same image with `SITE=rogue`
   (`src/public/rogue/`), linked both ways via `PEER_URL` (server-only); redesign pushed.
 - Live, build 1501 (1d5ed3f): core-only alliance tab, 绝技 half weight, upload schema 2,
   rename to `arknights-report`. Server switched 2026-12-14 (new `update.sh`, old kept as
   `update.sh.before-rename-20261214`, `.env` on the new image path), both services healthy.
-- Alliance tab v3 (owner, 2026-12-14), pushed: focus on shares of core appearances with
-  a lead over the runner-up, stricter roamer, depth deep >= 70% / light < 30%, core +
-  additional columns, balanced/roamer lines name alliances (`docs/alliance-style.md`).
-- Alliance tab v4 (owner, 2026-12-15), pushed: favourite vs the mean of
-  the rest, new duo tier, titles name alliances, integer comparisons; zh-Hans README.
-- Nation titles for named leaders (炎國天師, pair 炎國天師兼敘拉古狼主): pushed.
+- Alliance tab v3/v4 and nation titles (owner, 2026-12-14/15), pushed: shares of core
+  appearances, favourite vs the mean of the rest, duo tier, 炎國天師-style titles, two
+  columns, depth 70/30 (`docs/alliance-style.md`); zh-Hans README.
+- README screenshots (owner, 2026-12-15): `docs/images/*.webp` (overview, 叙拉古 alliance
+  card, share image per README language), synthetic data, pushed; 二阶成瘾 -> 常驻二阶.
 ## Next step
-- Watch the focus-title spread among real players (`allianceStyle()` in
-  `src/public/report-core.js`); thresholds are still first guesses.
+- Watch the focus-title spread (`allianceStyle()`, `src/public/report-core.js`).
 - Old GHCR package `arknights-battle-report` is unused now; delete it only if the owner asks.
 - Real-schema check: log in on `rogue-dev`, Update, compare with `docs/rogue-report.md`.
 - Text review of `src/public/rogue/rogue-strings.js`. At 7 uploads: pipe calibration.json

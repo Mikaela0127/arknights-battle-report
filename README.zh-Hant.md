@@ -14,6 +14,15 @@
 
 森空島只顯示最近的對局。偶爾同步一次，網頁就會替你留下更早的紀錄。
 
+衛戍協議戰報的畫面（以合成資料製作）：
+
+![戰報：作戰風格（總評）、能力雷達與統計](docs/images/overview-zh-Hant.webp)
+
+<p>
+  <img src="docs/images/alliance-zh-Hant.webp" width="62%" alt="盟約分頁：以敘拉古為死忠盟約，並列出核心盟約與附加盟約">
+  <img src="docs/images/share-zh-Hant.webp" width="35%" alt="網頁產生的分享圖片">
+</p>
+
 ## 隱私設計
 
 - 沒有帳號系統。伺服器只提供網頁和一個登入中繼，中繼不保存、不記錄任何東西。伺服器唯一會

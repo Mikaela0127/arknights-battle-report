@@ -14,6 +14,15 @@
 
 森空岛只显示最近的对局。偶尔同步一次，网页就会替你留下更早的记录。
 
+卫戍协议战报的界面（使用合成数据制作）：
+
+![战报：作战风格（总评）、能力雷达与统计](docs/images/overview-zh-Hans.webp)
+
+<p>
+  <img src="docs/images/alliance-zh-Hans.webp" width="62%" alt="盟约标签页：以叙拉古为死忠盟约，并列出核心盟约与附加盟约">
+  <img src="docs/images/share-zh-Hans.webp" width="35%" alt="网页生成的分享图片">
+</p>
+
 ## 隐私设计
 
 - 没有账号系统。服务器只提供网页和一个登录中继，中继不保存、不记录任何内容。服务器唯一会
